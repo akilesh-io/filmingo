@@ -1,28 +1,10 @@
-var stream = require( './stream' );
+const { Server } = require("socket.io");
+const registerStreamHandlers = require("./stream");
 
-//var registerTextHandler = require( './text' );
-//const videoCall = require( './videoCall' );
+const io = new Server();
 
-const io = require( "socket.io" )();
-const socketapi = {
-    io: io
-};
+io.on("connection", (socket) => {
+  registerStreamHandlers(socket);
+});
 
-const onConnection = (socket, io) => {
-    stream( socket, io)
-    //videoCall(io, socket)
-    //registerTextHandler( socket)
-}
-
-// Add your socket.io logic here!
-// io.on( "connection", function( socket ) {
-//     console.log( "A user connected" );
-// });
-
-// end of socket.io logic
-io.on("connection", onConnection);
-//io.of( '/text' ).on( 'connection', registerTextHandler );
-//io.of( '/call' ).on( 'connection', videoCall );
-
-module.exports = socketapi;
-
+module.exports = io;
