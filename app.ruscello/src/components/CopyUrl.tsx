@@ -1,19 +1,16 @@
 import { CopyToClipboard } from "react-copy-to-clipboard";
 import { useState } from "react";
-import { useRouter } from "next/router";
+import { useLocation } from "react-router-dom";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DoneIcon from "@mui/icons-material/Done";
 import { toast } from 'sonner';
 
 export default function CopyUrl() {
-  const router = useRouter();
+  const location = useLocation();
 
   const [copy, setCopy] = useState(false);
+  const fullPath = window.location.origin + location.pathname + location.search;
 
-  const fullPath =
-    typeof window !== "undefined" && window.location.origin
-      ? window.location.origin
-      : "https://app.filmingo.us";
 
   if (copy) {
     setTimeout(() => {
@@ -24,7 +21,7 @@ export default function CopyUrl() {
   return (
     <div className="fixed top-4 right-4 z-50">
       <CopyToClipboard
-        text={fullPath + router.asPath}
+        text={fullPath}
         onCopy={() => {
           setCopy(true)
           toast("Copied to clipboard");

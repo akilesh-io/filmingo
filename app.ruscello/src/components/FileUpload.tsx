@@ -1,17 +1,15 @@
-import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { socket } from "@/context/socketUrl";
-import { useRouter } from "next/router";
+import { useParams } from "react-router-dom";
 
-const Video = dynamic(() => import("./video"));
+const Video = lazy(() => import("./video"));
 
 const FileUpload = () => {
   const [dragging, setDragging] = useState(false);
   const [file, setFile] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [title, setTitle] = useState<string | null>(null);
-  const router = useRouter();
-  const { id: roomName } = router.query;
+  const { id: roomName } = useParams();
 
   const handleDragEnter = (event) => {
     event.preventDefault();
@@ -69,7 +67,9 @@ const FileUpload = () => {
       {file || title ? (
         <div className="flex flex-col items-center justify-center">
           <div>
-            <Video videoFilePath={file || title} />
+            <Suspense fallback={null}>
+              <Video videoFilePath={file || title} />
+            </Suspense>
           </div>
 
           <button

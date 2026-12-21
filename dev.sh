@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run the backend (api.ruscello) and frontend (app.ruscello) together for development.
-# Ctrl+C stops both. Override ports with API_PORT / NEXT_PUBLIC_API_URL.
+# Ctrl+C stops both. Override ports with API_PORT / VITE_API_URL.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 API_PORT="${API_PORT:-5000}"
-export NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://localhost:${API_PORT}}"
+export VITE_API_URL="${VITE_API_URL:-http://localhost:${API_PORT}}"
 
 # Install dependencies on first run.
 [[ -d "$ROOT/api.ruscello/node_modules" ]] || (cd "$ROOT/api.ruscello" && pnpm install)
@@ -25,7 +25,7 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# setsid puts each process in its own group so the whole tree (nodemon, next) is stopped.
+# setsid puts each process in its own group so the whole tree (nodemon, vite) is stopped.
 setsid bash -c "cd '$ROOT/api.ruscello' && PORT=$API_PORT exec pnpm dev" \
   > >(prefix api 36) 2>&1 &
 pids+=($!)

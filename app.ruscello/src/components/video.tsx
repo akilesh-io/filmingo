@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/router";
+import { useParams } from "react-router-dom";
 import ReactPlayer from "react-player/lazy";
 import screenfull from "screenfull";
 
@@ -10,10 +10,9 @@ import { socket } from "@/context/socketUrl";
 export default function Video({ videoFilePath }) {
   const videoPlayerRef = useRef<any>(null);
   const controlRef = useRef<any>(null);
-  const router = useRouter();
   const videoAndControl = useRef<any>(null);
   const idleTicks = useRef(0);
-  const { id: roomName } = router.query;
+  const { id: roomName } = useParams();
   const [videoState, setVideoState] = useState({
     playing: false,
     muted: false,

@@ -1,19 +1,17 @@
 import Layout from "@/components/layout";
-import dynamic from "next/dynamic";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { socket } from "@/context/socketUrl";
-import { useRouter } from "next/router";
+import { useParams } from "react-router-dom";
 import CopyUrl from "@/components/CopyUrl";
 import { Toaster, toast } from "sonner";
 
 const isTypingTarget = (target: EventTarget | null) =>
   target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 
-const FileUpload = dynamic(() => import("@/components/FileUpload"));
+const FileUpload = lazy(() => import("@/components/FileUpload"));
 
 export default function Room() {
-  const router = useRouter();
-  const { id: roomName } = router.query;
+  const { id: roomName } = useParams();
 
   useEffect(() => {
     if (!roomName) return;
@@ -47,7 +45,9 @@ export default function Room() {
   return (
     <Layout>
       <CopyUrl />
-      <FileUpload />
+      <Suspense fallback={null}>
+        <FileUpload />
+      </Suspense>
       <Toaster />
     </Layout>
   );
