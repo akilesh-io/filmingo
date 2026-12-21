@@ -25,7 +25,7 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# setsid puts each process in its own group so the whole tree (nodemon, vite) is stopped.
+# setsid puts each process in its own group so the whole tree (node --watch, vite) is stopped.
 setsid bash -c "cd '$ROOT/api.ruscello' && PORT=$API_PORT exec pnpm dev" \
   > >(prefix api 36) 2>&1 &
 pids+=($!)

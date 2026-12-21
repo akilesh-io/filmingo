@@ -37,7 +37,7 @@ I abandoned this project but you don't, If you like this project own it
 This repo holds both halves of the app:
 
 - `api.ruscello/`: Socket.IO server that relays playback events between people in a room (port 5000)
-- `app.ruscello/`: Next.js frontend (port 3000)
+- `app.ruscello/`: Vite + React frontend (port 3000)
 
 🌀 Spin up the local development servers:
 
@@ -56,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. To test syn
 
 | Package | Variable | Default | Purpose |
 |---|---|---|---|
-| `app.ruscello` | `NEXT_PUBLIC_API_URL` | `http://localhost:5000` | Socket.IO server URL. It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
+| `app.ruscello` | `VITE_API_URL` | `http://localhost:5000` | Socket.IO server URL. It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
 | `api.ruscello` | `PORT` | `5000` | Port the server listens on |
 
 
