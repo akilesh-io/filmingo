@@ -20,6 +20,12 @@ importers:
       '@mui/material':
         specifier: ^9.6.0
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1)(supports-color@7.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.3.4)(react@19.3.1)(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.1)(supports-color@7.2.0))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@noriginmedia/norigin-spatial-navigation-core':
+        specifier: ^4.2.1
+        version: 4.2.1
+      '@noriginmedia/norigin-spatial-navigation-react':
+        specifier: ^3.3.0
+        version: 3.3.0(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -428,6 +434,14 @@ packages:
 
   '@mux/playback-core@0.36.1':
     resolution: {integrity: sha512-bZbjGBC5SlCLUTpebhKgtE4uEMnErn4TMOJYmcACQlfx5cXnQ3PFiWdeMOlmm43Az5tdkBqzkiDhPastM9NHRQ==}
+
+  '@noriginmedia/norigin-spatial-navigation-core@4.2.1':
+    resolution: {integrity: sha512-nemrd7fpdPRi6uchdGQiPIXFHRO/7PTORj+3jDjZCSvsnQ09wMb8s5babnc08E91+A5/JXwqpWEJ7txfRUp8Kw==}
+
+  '@noriginmedia/norigin-spatial-navigation-react@3.3.0':
+    resolution: {integrity: sha512-YmiXFkczmfRTz6vmVmQoNhryi0j/09Ez77RPdCM2/VmXo7XcTVIYhrrQIqXkslLe2BzM2/k6ITqwTGhl2B/GTg==}
+    peerDependencies:
+      react: '>=16.8.0'
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
@@ -1193,6 +1207,9 @@ packages:
   locate-path@6.0.0:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
+
+  lodash-es@4.18.1:
+    resolution: {integrity: sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A==}
 
   loose-envify@1.4.0:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
@@ -2014,6 +2031,16 @@ snapshots:
       hls.js: 1.7.5
       mux-embed: 5.19.0
 
+  '@noriginmedia/norigin-spatial-navigation-core@4.2.1':
+    dependencies:
+      lodash-es: 4.18.1
+
+  '@noriginmedia/norigin-spatial-navigation-react@3.3.0(react@19.3.1)':
+    dependencies:
+      '@noriginmedia/norigin-spatial-navigation-core': 4.2.1
+      lodash-es: 4.18.1
+      react: 19.3.1
+
   '@oxc-project/types@0.163.0': {}
 
   '@popperjs/core@2.11.8': {}
@@ -2655,6 +2682,8 @@ snapshots:
   locate-path@6.0.0:
     dependencies:
       p-locate: 5.0.0
+
+  lodash-es@4.18.1: {}
 
   loose-envify@1.4.0:
     dependencies:

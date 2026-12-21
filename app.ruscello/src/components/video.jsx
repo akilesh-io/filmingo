@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useParams } from "react-router";
 import ReactPlayer from "react-player";
 import screenfull from "screenfull";
 
-import Control from "@/components/Control";
+import Control, { PLAY_FOCUS_KEY } from "@/components/Control";
 import { formatTime } from "@/components/format";
 import { socket } from "@/context/socketUrl";
+import { pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
+import { getRemoteAction, isEditable } from "@/tv/remoteKeys";
 
-// Hide the overlay controls after this long without mouse movement (while playing).
-const CONTROLS_IDLE_MS = 2000;
+// Hide the overlay controls after this long without mouse or remote activity (while playing).
+const CONTROLS_IDLE_MS = 3000;
 
 export default function Video({ videoFilePath }) {
   const videoPlayerRef = useRef(null);
-  const controlRef = useRef(null);
   const videoAndControl = useRef(null);
-  const lastMouseMove = useRef(0);
+  const lastActivity = useRef(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const { id: roomName } = useParams();
   const [videoState, setVideoState] = useState({
     playing: false,
@@ -28,6 +30,8 @@ export default function Video({ videoFilePath }) {
   });
 
   const { playing, muted, volume, played, currentTime, duration, fullScreen } = videoState;
+  // Paused playback always shows the controls.
+  const showingControls = controlsVisible || !playing;
 
   const player = () => videoPlayerRef.current;
 
@@ -61,12 +65,6 @@ export default function Video({ videoFilePath }) {
   const timeUpdateHandler = () => {
     const p = player();
     if (!p) return;
-
-    // Controls start visible and only auto-hide once the mouse has moved over the player.
-    const controls = controlRef.current;
-    if (controls?.style.visibility === "visible" && Date.now() - lastMouseMove.current > CONTROLS_IDLE_MS) {
-      controls.style.visibility = "hidden";
-    }
 
     const duration = Number.isFinite(p.duration) ? p.duration : 0;
     setVideoState((s) =>
@@ -105,6 +103,8 @@ export default function Video({ videoFilePath }) {
     setVideoState((s) => ({ ...s, volume: newVolume, muted: newVolume === 0 }));
   };
   const volumeChangeHandler = (_e, value) => setVolume(value);
+  // Remote left/right on the seek slider: 10 s per press.
+  const seekStepHandler = (direction) => skipBy(direction * 10);
   const volumeSeekUpHandler = (_e, value) => setVolume(value);
 
   const muteHandler = () => {
@@ -115,9 +115,9 @@ export default function Video({ videoFilePath }) {
     setVideoState((s) => ({ ...s, seeking: true }));
   };
 
-  const mouseMoveHandler = () => {
-    if (controlRef.current) controlRef.current.style.visibility = "visible";
-    lastMouseMove.current = Date.now();
+  const showControls = () => {
+    lastActivity.current = Date.now();
+    setControlsVisible(true);
   };
 
   const syncVideoHandler = () => {
@@ -153,9 +153,84 @@ export default function Video({ videoFilePath }) {
 
   function handleClickFullscreen() {
     if (!screenfull.isEnabled || !videoAndControl.current) return;
-    setVideoState((s) => ({ ...s, fullScreen: !s.fullScreen }));
     screenfull.toggle(videoAndControl.current);
   }
+
+  // Track fullscreen from the browser too, so leaving it with Esc/Back keeps the icon right.
+  useEffect(() => {
+    if (!screenfull.isEnabled) return;
+    const onChange = () => setVideoState((s) => ({ ...s, fullScreen: screenfull.isFullscreen }));
+    screenfull.on("change", onChange);
+    return () => screenfull.off("change", onChange);
+  }, []);
+
+  // Start remote focus on Play when the player opens.
+  useEffect(() => {
+    setFocus(PLAY_FOCUS_KEY);
+  }, []);
+
+  // Auto-hide the controls after CONTROLS_IDLE_MS without activity, only while playing.
+  useEffect(() => {
+    if (!controlsVisible || !playing) return;
+    lastActivity.current = Date.now();
+    let timer;
+    const check = () => {
+      const idle = Date.now() - lastActivity.current;
+      if (idle >= CONTROLS_IDLE_MS) setControlsVisible(false);
+      else timer = setTimeout(check, CONTROLS_IDLE_MS - idle);
+    };
+    timer = setTimeout(check, CONTROLS_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [controlsVisible, playing]);
+
+  // While the controls are hidden there is nothing to navigate: pause spatial navigation so
+  // the keydown handler below can use the arrows for seeking.
+  useEffect(() => {
+    if (showingControls) resumeNavigation();
+    else pauseNavigation();
+  }, [showingControls]);
+  useEffect(() => () => resumeNavigation(), []);
+
+  // Keyboard and remote: Space and media keys control playback, Back leaves fullscreen.
+  // With the controls hidden, left/right skip and any other key brings the controls back.
+  const onKeyDown = useEffectEvent((e) => {
+    if (isEditable(e.target)) return;
+    const controlsWereHidden = !showingControls;
+    showControls();
+
+    switch (e.code === "Space" ? "playPause" : getRemoteAction(e)) {
+      case "playPause":
+        playPauseHandler();
+        break;
+      case "play":
+        if (!playing) playPauseHandler();
+        break;
+      case "pause":
+      case "stop":
+        if (playing) playPauseHandler();
+        break;
+      case "fastForward":
+        fastForwardHandler();
+        break;
+      case "rewind":
+        rewindHandler();
+        break;
+      case "back":
+        if (!fullScreen) return;
+        handleClickFullscreen();
+        break;
+      default:
+        if (controlsWereHidden && e.key === "ArrowLeft") rewindHandler();
+        else if (controlsWereHidden && e.key === "ArrowRight") fastForwardHandler();
+        return;
+    }
+    e.preventDefault();
+  });
+  useEffect(() => {
+    const listener = (e) => onKeyDown(e);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   return (
     <div className="flex flex-col items-center justify-center w-full h-full py-2">
@@ -166,7 +241,7 @@ export default function Video({ videoFilePath }) {
               ? "h-full"
               : "md:max-w-screen-lg xl:max-w-screen-lg 2xl:max-w-screen-xl h-full"
           }
-          onMouseMove={mouseMoveHandler}
+          onMouseMove={showControls}
         >
           <ReactPlayer
             className="object-cover p-0 m-0 pointer-events-none"
@@ -182,6 +257,7 @@ export default function Video({ videoFilePath }) {
           />
           <div className="object-cover p-0 m-0">
             <Control
+              visible={showingControls}
               onPlayPause={playPauseHandler}
               playing={playing}
               onRewind={rewindHandler}
@@ -189,6 +265,7 @@ export default function Video({ videoFilePath }) {
               played={played}
               onSeek={seekHandler}
               onSeekMouseUp={seekMouseUpHandler}
+              onSeekStep={seekStepHandler}
               onVolumeChangeHandler={volumeChangeHandler}
               onVolumeSeekUp={volumeSeekUpHandler}
               volume={volume}
@@ -199,7 +276,6 @@ export default function Video({ videoFilePath }) {
               onMouseSeekDown={onSeekMouseDownHandler}
               fullScreen={fullScreen}
               handleClickFullscreen={handleClickFullscreen}
-              controlRef={controlRef}
               onSync={syncVideoHandler}
             />
           </div>

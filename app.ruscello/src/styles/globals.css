@@ -42,3 +42,28 @@ a {
     background: white;
   }
 }
+
+/*
+ * TV focus ring. Spatial navigation marks the focused element with data-focused="true"
+ * (it doesn't use DOM focus), so this is the only cue a remote user gets: keep it
+ * large and high-contrast enough to read from across the room.
+ */
+[data-focused="true"] {
+  outline: 4px solid var(--color-secondaryLight);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+  transform: scale(1.08);
+  transition: transform 120ms ease-out, outline-color 120ms ease-out;
+}
+
+/* Sliders and inputs are wide: a scale-up would shift the layout around them. */
+input[data-focused="true"],
+.MuiSlider-root[data-focused="true"] {
+  transform: none;
+}
+
+/* A text input being edited (real DOM focus after Enter). */
+input:focus-visible {
+  outline: 4px solid var(--color-primaryLight);
+  outline-offset: 4px;
+}

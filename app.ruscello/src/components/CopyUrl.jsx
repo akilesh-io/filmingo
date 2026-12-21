@@ -3,10 +3,12 @@ import { useLocation } from "react-router";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DoneIcon from "@mui/icons-material/Done";
 import { toast } from "sonner";
+import useTvFocusable from "@/tv/useTvFocusable";
 
 export default function CopyUrl() {
   const location = useLocation();
   const [copied, setCopied] = useState(false);
+  const { ref } = useTvFocusable({ focusKey: "COPY_ROOM_LINK" });
 
   useEffect(() => {
     if (!copied) return;
@@ -28,7 +30,9 @@ export default function CopyUrl() {
   return (
     <div className="fixed top-4 right-4 z-50">
       <button
+        ref={ref}
         type="button"
+        aria-label="Copy room link"
         onClick={copyUrl}
         className="text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm p-2.5 text-center inline-flex items-center mr-2"
       >
