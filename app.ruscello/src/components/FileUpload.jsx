@@ -6,9 +6,9 @@ const Video = lazy(() => import("./video"));
 
 const FileUpload = () => {
   const [dragging, setDragging] = useState(false);
-  const [file, setFile] = useState<string | null>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  const [title, setTitle] = useState<string | null>(null);
+  const [file, setFile] = useState(null);
+  const [url, setUrl] = useState(null);
+  const [title, setTitle] = useState(null);
   const { id: roomName } = useParams();
 
   const handleDragEnter = (event) => {
@@ -40,9 +40,7 @@ const FileUpload = () => {
   };
 
   function handleClick() {
-    const fileInput = document.querySelector(
-      'input[type="file"]'
-    ) as HTMLInputElement;
+    const fileInput = document.querySelector('input[type="file"]');
     fileInput.click();
   }
 
@@ -54,7 +52,7 @@ const FileUpload = () => {
   }
 
   useEffect(() => {
-    const onRoomVideo = (videoUrl: string) => setTitle(videoUrl);
+    const onRoomVideo = (videoUrl) => setTitle(videoUrl);
     socket.on("room-video-id", onRoomVideo);
     return () => {
       socket.off("room-video-id", onRoomVideo);

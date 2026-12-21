@@ -10,10 +10,10 @@ import { socket } from "@/context/socketUrl";
 // Hide the overlay controls after this long without mouse movement (while playing).
 const CONTROLS_IDLE_MS = 2000;
 
-export default function Video({ videoFilePath }: { videoFilePath: string }) {
-  const videoPlayerRef = useRef<HTMLVideoElement | null>(null);
-  const controlRef = useRef<HTMLDivElement | null>(null);
-  const videoAndControl = useRef<HTMLDivElement | null>(null);
+export default function Video({ videoFilePath }) {
+  const videoPlayerRef = useRef(null);
+  const controlRef = useRef(null);
+  const videoAndControl = useRef(null);
   const lastMouseMove = useRef(0);
   const { id: roomName } = useParams();
   const [videoState, setVideoState] = useState({
@@ -32,12 +32,12 @@ export default function Video({ videoFilePath }: { videoFilePath: string }) {
   const player = () => videoPlayerRef.current;
 
   // Seek to an absolute time in seconds.
-  const seekToSeconds = (seconds: number) => {
+  const seekToSeconds = (seconds) => {
     const p = player();
     if (p && Number.isFinite(seconds)) p.currentTime = seconds;
   };
   // Seek to a fraction (0–1) of the duration.
-  const seekToFraction = (fraction: number) => {
+  const seekToFraction = (fraction) => {
     const p = player();
     if (p && Number.isFinite(p.duration)) seekToSeconds(fraction * p.duration);
   };
@@ -48,7 +48,7 @@ export default function Video({ videoFilePath }: { videoFilePath: string }) {
   };
 
   // Seek by `delta` seconds locally and send the same absolute time to the room.
-  const skipBy = (delta: number) => {
+  const skipBy = (delta) => {
     const p = player();
     if (!p) return;
     const target = p.currentTime + delta;
@@ -88,24 +88,24 @@ export default function Video({ videoFilePath }: { videoFilePath: string }) {
     }
   };
 
-  const seekHandler = (_e: Event, value: number | number[]) => {
+  const seekHandler = (_e, value) => {
     const percent = Number(value);
     setVideoState((s) => ({ ...s, played: percent / 100 }));
     seekToFraction(percent / 100);
     socket.emit("videoSeek", percent, { room: roomName });
   };
 
-  const seekMouseUpHandler = (_e: unknown, value: number | number[]) => {
+  const seekMouseUpHandler = (_e, value) => {
     setVideoState((s) => ({ ...s, seeking: false }));
     seekToFraction(Number(value) / 100);
   };
 
-  const setVolume = (value: number | number[]) => {
+  const setVolume = (value) => {
     const newVolume = Number(value) / 100;
     setVideoState((s) => ({ ...s, volume: newVolume, muted: newVolume === 0 }));
   };
-  const volumeChangeHandler = (_e: unknown, value: number | number[]) => setVolume(value);
-  const volumeSeekUpHandler = (_e: unknown, value: number | number[]) => setVolume(value);
+  const volumeChangeHandler = (_e, value) => setVolume(value);
+  const volumeSeekUpHandler = (_e, value) => setVolume(value);
 
   const muteHandler = () => {
     setVideoState((s) => ({ ...s, muted: !s.muted }));
@@ -127,14 +127,14 @@ export default function Video({ videoFilePath }: { videoFilePath: string }) {
 
   useEffect(() => {
     // The sender emits its state *before* toggling, so the receiver inverts it.
-    const onPlayPause = (wasPlaying: boolean) => {
+    const onPlayPause = (wasPlaying) => {
       setVideoState((s) => ({ ...s, playing: !wasPlaying }));
     };
-    const onSeek = (percent: number | string) => {
+    const onSeek = (percent) => {
       const p = videoPlayerRef.current;
       if (p && Number.isFinite(p.duration)) p.currentTime = (Number(percent) / 100) * p.duration;
     };
-    const onSeekToTime = (seconds: number | string) => {
+    const onSeekToTime = (seconds) => {
       const p = videoPlayerRef.current;
       if (p) p.currentTime = Number(seconds);
     };

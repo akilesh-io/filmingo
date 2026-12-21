@@ -36,7 +36,7 @@ const Control = ({
 }) => {
   // Keyboard shortcuts: space = play/pause, arrows = skip
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleKeyDown = (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }

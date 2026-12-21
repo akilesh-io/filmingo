@@ -1,8 +1,4 @@
-type Props = {
-  children: React.ReactNode;
-};
-
-const Layout = ({ children }: Props) => (
+const Layout = ({ children }) => (
   <div className="min-h-screen">
     <main>{children}</main>
   </div>

@@ -5,7 +5,7 @@ import { useParams } from "react-router";
 import CopyUrl from "@/components/CopyUrl";
 import { Toaster, toast } from "sonner";
 
-const isTypingTarget = (target: EventTarget | null) =>
+const isTypingTarget = (target) =>
   target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
 
 const FileUpload = lazy(() => import("@/components/FileUpload"));
@@ -26,7 +26,7 @@ export default function Room() {
 
   useEffect(() => {
     // prevent the space bar from scrolling the page (it toggles playback)
-    const preventSpaceScroll = (e: KeyboardEvent) => {
+    const preventSpaceScroll = (e) => {
       if (e.code === "Space" && !isTypingTarget(e.target)) e.preventDefault();
     };
     const onNewUser = () => toast.success("New user joined");
