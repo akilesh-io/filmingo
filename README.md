@@ -34,29 +34,30 @@ I abandoned this project but you don't, If you like this project own it
 
 ## Getting Started
 
-🌀Spin, local development server:
+This repo holds both halves of the app:
+
+- `api.ruscello/`: Socket.IO server that relays playback events between people in a room (port 5000)
+- `app.ruscello/`: Next.js frontend (port 3000)
+
+🌀 Spin up the local development servers:
 
 ```bash
-# install dependencies
-$ yarn install
+# server, at localhost:5000
+$ cd api.ruscello && pnpm install && pnpm dev
 
-# serve at localhost:3000
-$ yarn dev
+# frontend, at localhost:3000 (in another terminal)
+$ cd app.ruscello && pnpm install && pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the app.
-> Note: You can also test peer to peer connection locally by opening multiple tabs.
- 
-
-## ‼️ Note
-
-This is the frontend of the web app. You can get the server [here](https://github.com/akilesh-io/api.ruscello)
+Open [http://localhost:3000](http://localhost:3000) in your browser. To test syncing locally, open the same room in several tabs.
 
 
 ## 🌳 Environment Variables
 
-Set `API_URL` env var to the server's url
-> Note: If you are running the server locally, set `API_URL=http://localhost:5000` and make sure the [server](https://github.com/akilesh-io/api.ruscello) is running on port 5000
+| Package | Variable | Default | Purpose |
+|---|---|---|---|
+| `app.ruscello` | `NEXT_PUBLIC_API_URL` | `http://localhost:5000` | Socket.IO server URL. It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
+| `api.ruscello` | `PORT` | `5000` | Port the server listens on |
 
 
 ## 👣 Steps

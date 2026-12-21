@@ -27,3 +27,6 @@ node_modules/
 # Misc
 .DS_Store
 *.pem
+
+# TypeScript incremental build cache
+*.tsbuildinfo
