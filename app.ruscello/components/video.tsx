@@ -1,8 +1,5 @@
-// create a video player using hls.js than can play local video on drag and drop using tailwindcss and react-dropzone.
-
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { useEffect } from "react";
 import ReactPlayer from "react-player/lazy";
 import screenfull from "screenfull";
 
@@ -10,13 +7,12 @@ import Control from "@/components/Control";
 import { formatTime } from "@/components/format";
 import { socket } from "@/context/socketUrl";
 
-let count = 0;
-
 export default function Video({ videoFilePath }) {
   const videoPlayerRef = useRef<any>(null);
   const controlRef = useRef<any>(null);
   const router = useRouter();
   const videoAndControl = useRef<any>(null);
+  const idleTicks = useRef(0);
   const { id: roomName } = router.query;
   const [videoState, setVideoState] = useState({
     playing: false,
@@ -42,132 +38,102 @@ export default function Video({ videoFilePath }) {
   const formatDuration = formatTime(duration);
 
   const playPauseHandler = () => {
-    //plays and pause the video (toggling)
-    setVideoState({ ...videoState, playing: !videoState.playing });
+    setVideoState((s) => ({ ...s, playing: !s.playing }));
     socket.emit("playPause", playing, { room: roomName });
   };
 
-  const rewindHandler = () => {
-    //Rewinds the video player reducing 5
-    videoPlayerRef.current.seekTo(videoPlayerRef.current.getCurrentTime() - 5);
-
-    socket.emit("Winds", videoPlayerRef.current.getCurrentTime() - 5, {
-      room: roomName,
-    });
+  // Seek by `delta` seconds locally and send the same absolute time to the room.
+  const skipBy = (delta: number) => {
+    const target = videoPlayerRef.current.getCurrentTime() + delta;
+    videoPlayerRef.current.seekTo(target);
+    socket.emit("Winds", target, { room: roomName });
   };
+  const rewindHandler = () => skipBy(-5);
+  const fastForwardHandler = () => skipBy(10);
 
-  const handleFastFoward = () => {
-    //FastFowards the video player by adding 10
-    videoPlayerRef.current.seekTo(videoPlayerRef.current.getCurrentTime() + 10);
-
-    socket.emit("Winds", videoPlayerRef.current.getCurrentTime() + 10, {
-      room: roomName,
-    });
-  };
-
-  //console.log("========", (controlRef.current.style.visibility = "false"));
   const progressHandler = (state) => {
-    if (count > 0.5) {
-      //2
-      console.log("close");
-      controlRef.current.style.visibility = "hidden"; // toggling player control container
+    if (idleTicks.current > 0.5) {
+      controlRef.current.style.visibility = "hidden";
     } else if (controlRef.current.style.visibility === "visible") {
-      count += 1; //1
+      idleTicks.current += 1;
     }
 
     if (!seeking) {
-      setVideoState({ ...videoState, ...state });
+      setVideoState((s) => ({ ...s, ...state }));
     }
   };
 
   const seekHandler = (e, value) => {
-    setVideoState({ ...videoState, played: parseFloat(value) / 100 });
+    setVideoState((s) => ({ ...s, played: parseFloat(value) / 100 }));
     videoPlayerRef.current.seekTo(parseFloat(value) / 100);
-
     socket.emit("videoSeek", value, { room: roomName });
-
-    //videoState
   };
 
   const seekMouseUpHandler = (e, value) => {
-    setVideoState({ ...videoState, seeking: false });
+    setVideoState((s) => ({ ...s, seeking: false }));
     videoPlayerRef.current.seekTo(value / 100);
   };
 
-  const volumeChangeHandler = (e, value) => {
+  const setVolume = (value) => {
     const newVolume = parseFloat(value) / 100;
-
-    setVideoState({
-      ...videoState,
-      volume: newVolume,
-      muted: Number(newVolume) === 0 ? true : false, // volume === 0 then muted
-      //muted: newVolume === 0 ? true : false,
-    });
+    setVideoState((s) => ({ ...s, volume: newVolume, muted: newVolume === 0 }));
   };
-
-  const volumeSeekUpHandler = (e, value) => {
-    const newVolume = parseFloat(value) / 100;
-
-    setVideoState({
-      ...videoState,
-      volume: newVolume,
-      muted: newVolume === 0 ? true : false,
-    });
-  };
+  const volumeChangeHandler = (e, value) => setVolume(value);
+  const volumeSeekUpHandler = (e, value) => setVolume(value);
 
   const muteHandler = () => {
-    //Mutes the video player
-    setVideoState({ ...videoState, muted: !videoState.muted });
+    setVideoState((s) => ({ ...s, muted: !s.muted }));
   };
 
-  const onSeekMouseDownHandler = (e) => {
-    setVideoState({ ...videoState, seeking: true });
+  const onSeekMouseDownHandler = () => {
+    setVideoState((s) => ({ ...s, seeking: true }));
   };
 
   const mouseMoveHandler = () => {
     controlRef.current.style.visibility = "visible";
-    count = 0;
+    idleTicks.current = 0;
   };
 
   const bufferStartHandler = () => {
-    console.log("Bufering.......");
-    setVideoState({ ...videoState, buffer: true });
+    setVideoState((s) => ({ ...s, buffer: true }));
   };
 
   const bufferEndHandler = () => {
-    console.log("buffering stoped ,,,,,,play");
-    setVideoState({ ...videoState, buffer: false });
+    setVideoState((s) => ({ ...s, buffer: false }));
   };
 
   const syncVideoHandler = () => {
     const currentTime = videoPlayerRef.current.getCurrentTime();
     socket.emit("syncVideo", currentTime, { room: roomName });
   };
+
   useEffect(() => {
-    socketInitializer();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // The sender emits its state *before* toggling, so the receiver inverts it.
+    const onPlayPause = (wasPlaying) => {
+      setVideoState((s) => ({ ...s, playing: !wasPlaying }));
+    };
+    const onSeek = (percent) => {
+      videoPlayerRef.current?.seekTo(parseFloat(percent) / 100);
+    };
+    const onSeekToTime = (seconds) => {
+      videoPlayerRef.current?.seekTo(parseFloat(seconds));
+    };
 
-  const socketInitializer = () => {
-    socket.on("updatePlayPause", (data) => {
-      setVideoState({ ...videoState, playing: !data });
-    });
-
-    socket.on("updateSeek", (videoState) => {
-      videoPlayerRef.current.seekTo(parseFloat(videoState) / 100);
-    });
-
-    socket.on("updateWinds", (videoState) => {
-      videoPlayerRef.current.seekTo(parseFloat(videoState));
-    });
-
-    socket.on("updateVideo", (currentTime) => {
-      videoPlayerRef.current.seekTo(currentTime);
-    });
-  };
+    socket.on("updatePlayPause", onPlayPause);
+    socket.on("updateSeek", onSeek);
+    socket.on("updateWinds", onSeekToTime);
+    socket.on("updateVideo", onSeekToTime);
+    return () => {
+      socket.off("updatePlayPause", onPlayPause);
+      socket.off("updateSeek", onSeek);
+      socket.off("updateWinds", onSeekToTime);
+      socket.off("updateVideo", onSeekToTime);
+    };
+  }, []);
 
   function handleClickFullscreen() {
     if (screenfull.isEnabled) {
-      setVideoState({ ...videoState, fullScreen: !videoState.fullScreen });
+      setVideoState((s) => ({ ...s, fullScreen: !s.fullScreen }));
     }
     screenfull.toggle(videoAndControl.current);
   }
@@ -176,28 +142,32 @@ export default function Video({ videoFilePath }) {
     <div className="flex flex-col items-center justify-center w-full h-full py-2">
       <div ref={videoAndControl} className="relative">
         <div
-          className={videoState.fullScreen ? 'h-full': 'md:max-w-screen-lg xl:max-w-screen-lg 2xl:max-w-screen-xl h-full' }
+          className={
+            fullScreen
+              ? "h-full"
+              : "md:max-w-screen-lg xl:max-w-screen-lg 2xl:max-w-screen-xl h-full"
+          }
           onMouseMove={mouseMoveHandler}
         >
-            <ReactPlayer
-              className="object-cover p-0 m-0 pointer-events-none"
-              ref={videoPlayerRef}
-              url={videoFilePath}
-              width="100%"
-              height="100%"
-              playing={playing}
-              volume={volume}
-              muted={muted}
-              onProgress={progressHandler}
-              onBuffer={bufferStartHandler}
-              onBufferEnd={bufferEndHandler}
-            />
+          <ReactPlayer
+            className="object-cover p-0 m-0 pointer-events-none"
+            ref={videoPlayerRef}
+            url={videoFilePath}
+            width="100%"
+            height="100%"
+            playing={playing}
+            volume={volume}
+            muted={muted}
+            onProgress={progressHandler}
+            onBuffer={bufferStartHandler}
+            onBufferEnd={bufferEndHandler}
+          />
           <div className="object-cover p-0 m-0">
             <Control
               onPlayPause={playPauseHandler}
               playing={playing}
               onRewind={rewindHandler}
-              onForward={handleFastFoward}
+              onForward={fastForwardHandler}
               played={played}
               onSeek={seekHandler}
               onSeekMouseUp={seekMouseUpHandler}
