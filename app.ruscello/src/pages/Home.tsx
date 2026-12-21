@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 // `/` (and any unknown path) starts a new room with a random id.
 export default function Home() {

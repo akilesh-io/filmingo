@@ -1,6 +1,20 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #146173;
+  --color-secondary: #f22233;
+  --color-tertiary: #bfae99;
+  --color-primaryLight: #16808c;
+  --color-secondaryLight: #d97777;
+}
+
+/* Tailwind 4 resets buttons to cursor: default; keep v3's pointer. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
 
 html,
 body {

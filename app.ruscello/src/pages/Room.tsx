@@ -1,7 +1,7 @@
 import Layout from "@/components/layout";
 import { lazy, Suspense, useEffect } from "react";
 import { socket } from "@/context/socketUrl";
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import CopyUrl from "@/components/CopyUrl";
 import { Toaster, toast } from "sonner";
 
