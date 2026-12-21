@@ -3,6 +3,7 @@
 const http = require("http");
 const app = require("../app");
 const io = require("../ws/socketapi");
+const db = require("../db");
 
 const port = normalizePort(process.env.PORT || 5000);
 app.set("port", port);
@@ -18,6 +19,17 @@ io.attach(server, {
 });
 
 server.listen(port);
+
+// Close the database cleanly on shutdown (Ctrl+C, `node --watch` restarts, process managers).
+function shutdown(signal) {
+  console.log(`${signal} received, shutting down`);
+  io.close();
+  server.close();
+  db.close();
+  process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
 server.on("error", onError);
 server.on("listening", () => {
   const addr = server.address();

@@ -58,6 +58,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. To test syn
 |---|---|---|---|
 | `app.ruscello` | `VITE_API_URL` | `http://localhost:5000` | Socket.IO server URL. It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
 | `api.ruscello` | `PORT` | `5000` | Port the server listens on |
+| `api.ruscello` | `DB_PATH` | `data/filmingo.db` | SQLite database file, created on first start. Migrations in `db/migrations/` run automatically. |
 
 
 ## 👣 Steps

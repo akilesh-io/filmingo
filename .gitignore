@@ -22,6 +22,12 @@ node_modules/
 # Deployment
 **/.vercel/
 
+# SQLite database files
+api.ruscello/data/
+*.db
+*.db-wal
+*.db-shm
+
 # Misc
 .DS_Store
 *.pem
