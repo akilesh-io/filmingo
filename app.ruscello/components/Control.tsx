@@ -34,12 +34,12 @@ const Control = ({
   controlRef,
   onSync,
 }) => {
-  {
-    /* on press space button in keyboard call all the control navigations using switch statement for p[lay, pause seek, etc... */
-  }
-
+  // Keyboard shortcuts: space = play/pause, arrows = skip
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
       switch (e.code) {
         case "Space":
           onPlayPause();
@@ -77,7 +77,7 @@ const Control = ({
             <Pause fontSize="large" />
           ) : (
             <PlayArrow fontSize="large" />
-          )}{" "}
+          )}
         </div>
 
         <div className={styles.fast__forward} onDoubleClick={onForward}>
@@ -107,7 +107,7 @@ const Control = ({
                 <Pause fontSize="medium" />
               ) : (
                 <PlayArrow fontSize="medium" />
-              )}{" "}
+              )}
             </div>
 
             <div className={styles.icon__btn} onClick={onSync}>

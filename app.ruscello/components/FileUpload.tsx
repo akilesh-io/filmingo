@@ -49,15 +49,18 @@ const FileUpload = () => {
   }
 
   function handleSearch() {
+    if (!url) return;
     setFile(null);
     setTitle(url);
     socket.emit("room-video-id", url, { room: roomName });
   }
 
   useEffect(() => {
-    socket.on("room-video-id", (videoId) => {
-      setTitle(videoId);
-    });
+    const onRoomVideo = (videoUrl: string) => setTitle(videoUrl);
+    socket.on("room-video-id", onRoomVideo);
+    return () => {
+      socket.off("room-video-id", onRoomVideo);
+    };
   }, []);
 
   return (
@@ -69,55 +72,8 @@ const FileUpload = () => {
             <Video videoFilePath={file || title} />
           </div>
 
-          {/* <div className="flex p-3">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                <svg
-                  aria-hidden="true"
-                  className="w-5 h-5 text-gray-500 dark:text-gray-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  ></path>
-                </svg>
-              </div>
-              <input
-                type="url"
-                id="url"
-                className="block w-full p-4 pl-10 text-sm text-gray-900 border border-gray-300 rounded-lg bg-gray-50 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                placeholder="Paste Url"
-                onChange={(e) => setUrl(e.target.value)}
-              />
-              <button
-                type="submit"
-                className="text-white absolute right-2.5 bottom-2.5 bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-4 py-2 dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800"
-                onClick={handleSearch}
-              >
-                Search
-              </button>
-            </div>
-            <div className="flex items-center justify-center">
-              <p className="text-gray-700 mb-2 pl-2">or</p>
-            </div>
-            <button
-              className="ml-3 shrink-0  bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-              onClick={handleClick}
-            >
-              Select file
-            </button>
-          </div> */}
-
-
           <button
-
-            className="bg-blue-500 hover:bg-blue-700 text-white py-2 px-4 rounded-full "
+            className="bg-blue-500 hover:bg-blue-700 text-white py-2 px-4 rounded-full"
             onClick={() => {
               setFile(null);
               setTitle(null);
@@ -128,10 +84,9 @@ const FileUpload = () => {
         </div>
       ) : (
         <div
-          className={
-            `relative border-2  border-dashed rounded-md p-4 ${dragging ? "border-blue-500" : "border-gray-500 p-20"
-            }` + (file ? "hidden" : "")
-          }
+          className={`relative border-2 border-dashed rounded-md p-4 ${
+            dragging ? "border-blue-500" : "border-gray-500 p-20"
+          }`}
           onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
