@@ -1,0 +1,2 @@
+api: cd api.ruscello && PORT=${API_PORT:-5000} pnpm dev
+web: cd app.ruscello && NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:5000} pnpm dev
