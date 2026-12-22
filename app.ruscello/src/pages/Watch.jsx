@@ -1,6 +1,6 @@
 import { Suspense, use } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import ArrowBack from "@mui/icons-material/ArrowBack";
+import { ArrowLeftIcon } from "@primer/octicons-react";
 import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Player from "@/components/Player";
@@ -31,7 +31,7 @@ export default function Watch() {
         className="fixed left-4 top-5 z-50 inline-flex items-center gap-1 rounded-full bg-black/50 p-3 hover:bg-white/20"
         onClick={goBack}
       >
-        <ArrowBack />
+        <ArrowLeftIcon size={24} />
       </TvButton>
     </div>
   );

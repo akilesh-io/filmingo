@@ -1,4 +1,4 @@
-import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import { InfoIcon } from "@primer/octicons-react";
 import { mediaUrl } from "@/api/catalog";
 import { FocusContext } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
@@ -39,7 +39,7 @@ function HeroBanner({ movie, onSelect }) {
               className={primaryButton}
               onClick={() => onSelect(movie, "HERO_INFO")}
             >
-              <InfoOutlined /> More info
+              <InfoIcon size={24} /> More info
             </TvButton>
           </div>
         </FocusContext.Provider>

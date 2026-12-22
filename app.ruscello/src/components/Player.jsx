@@ -1,11 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
-import FastForward from "@mui/icons-material/Forward10";
-import FastRewind from "@mui/icons-material/Replay10";
-import Fullscreen from "@mui/icons-material/Fullscreen";
-import FullscreenExit from "@mui/icons-material/FullscreenExit";
-import Pause from "@mui/icons-material/Pause";
-import PlayArrow from "@mui/icons-material/PlayArrow";
+import { PauseIcon, PlayIcon, RedoIcon, ScreenFullIcon, ScreenNormalIcon, UndoIcon } from "@primer/octicons-react";
 import { getStreamStatus } from "@/api/catalog";
 import { formatTime } from "@/lib/playback";
 import { FocusContext, pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
@@ -260,13 +255,13 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
           <FocusContext.Provider value={focusKey}>
             <div ref={ref} className="flex items-center justify-center gap-6">
               <TvButton focusKey="PLAYER_REWIND" aria-label={`Back ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(-SKIP_SECONDS)}>
-                <FastRewind fontSize="large" />
+                <UndoIcon size={32} />
               </TvButton>
               <TvButton focusKey={PLAY_FOCUS_KEY} aria-label={playing ? "Pause" : "Play"} className={controlButton} onClick={togglePlay}>
-                {playing ? <Pause sx={{ fontSize: 56 }} /> : <PlayArrow sx={{ fontSize: 56 }} />}
+                {playing ? <PauseIcon size={56} /> : <PlayIcon size={56} />}
               </TvButton>
               <TvButton focusKey="PLAYER_FORWARD" aria-label={`Forward ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(SKIP_SECONDS)}>
-                <FastForward fontSize="large" />
+                <RedoIcon size={32} />
               </TvButton>
               <TvButton
                 focusKey="PLAYER_FULLSCREEN"
@@ -274,7 +269,7 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
                 className={controlButton}
                 onClick={toggleFullscreen}
               >
-                {fullscreen ? <FullscreenExit fontSize="large" /> : <Fullscreen fontSize="large" />}
+                {fullscreen ? <ScreenNormalIcon size={32} /> : <ScreenFullIcon size={32} />}
               </TvButton>
             </div>
           </FocusContext.Provider>

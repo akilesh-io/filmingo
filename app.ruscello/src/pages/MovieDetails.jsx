@@ -1,12 +1,7 @@
 import { Suspense, use, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
-import Add from "@mui/icons-material/Add";
-import ArrowBack from "@mui/icons-material/ArrowBack";
-import Check from "@mui/icons-material/Check";
-import PlayArrow from "@mui/icons-material/PlayArrow";
-import ContentCopy from "@mui/icons-material/ContentCopy";
-import Download from "@mui/icons-material/Download";
+import { ArrowLeftIcon, CheckIcon, CopyIcon, DownloadIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
 import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
@@ -74,7 +69,7 @@ function Details({ id, onBack }) {
                 <PlayButton movie={movie} progress={mine.progress} />
                 <ListButton movieId={movie.id} inList={mine.inList} />
                 <TvButton focusKey="DETAILS_BACK" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={onBack}>
-                  <ArrowBack /> Back
+                  <ArrowLeftIcon size={24} /> Back
                 </TvButton>
               </div>
             </FocusContext.Provider>
@@ -114,7 +109,7 @@ function PlayButton({ movie, progress }) {
       className={primaryButton}
       onClick={() => navigate(watchPath(movie.id, download.id))}
     >
-      <PlayArrow /> {progress ? `Resume from ${formatTime(progress.position)}` : `Play ${download.quality}`}
+      <PlayIcon size={24} /> {progress ? `Resume from ${formatTime(progress.position)}` : `Play ${download.quality}`}
     </TvButton>
   );
 }
@@ -134,7 +129,7 @@ function ListButton({ movieId, inList: initial }) {
   };
   return (
     <TvButton focusKey="DETAILS_LIST" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={toggle}>
-      {inList ? <Check /> : <Add />} My list
+      {inList ? <CheckIcon size={24} /> : <PlusIcon size={24} />} My list
     </TvButton>
   );
 }
@@ -176,7 +171,7 @@ function Downloads({ movie }) {
                   className="rounded-md bg-white/10 p-3 hover:bg-white/20"
                   onClick={() => navigate(watchPath(movie.id, t.id))}
                 >
-                  <PlayArrow />
+                  <PlayIcon size={24} />
                 </TvButton>
               )}
               <TvButton
@@ -184,10 +179,10 @@ function Downloads({ movie }) {
                 className="rounded-md bg-white/10 p-3 hover:bg-white/20"
                 onClick={() => copyMagnet(t)}
               >
-                <ContentCopy />
+                <CopyIcon size={24} />
               </TvButton>
               <TvLink aria-label={`Download ${t.quality} ${t.kind} .torrent file`} href={mediaUrl(t.file)} className="rounded-md bg-white/10 p-3 hover:bg-white/20">
-                <Download />
+                <DownloadIcon size={24} />
               </TvLink>
             </li>
           ))}

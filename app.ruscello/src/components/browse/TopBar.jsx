@@ -1,5 +1,5 @@
 import { useState } from "react";
-import SearchIcon from "@mui/icons-material/Search";
+import { SearchIcon } from "@primer/octicons-react";
 import { FocusContext } from "@/tv/navigation";
 import TvTextInput from "@/tv/TvTextInput";
 import useTvFocusable from "@/tv/useTvFocusable";
@@ -25,7 +25,7 @@ export default function TopBar({ query, onSearch }) {
         <div ref={ref} className="flex items-center gap-4 px-6 py-4 md:px-12">
           <span className="mr-auto text-2xl font-extrabold tracking-tight text-secondaryLight md:text-3xl">Filmingo</span>
           <label className="relative flex items-center">
-            <SearchIcon className="pointer-events-none absolute left-3 text-neutral-400" />
+            <SearchIcon size={20} className="pointer-events-none absolute left-3 text-neutral-400" />
             <TvTextInput
               focusKey={SEARCH_FOCUS_KEY}
               type="search"

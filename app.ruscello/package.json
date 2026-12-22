@@ -10,12 +10,9 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@emotion/react": "^11.14.0",
-    "@emotion/styled": "^11.14.1",
-    "@mui/icons-material": "^9.6.0",
-    "@mui/material": "^9.6.0",
     "@noriginmedia/norigin-spatial-navigation-core": "^4.2.1",
     "@noriginmedia/norigin-spatial-navigation-react": "^3.3.0",
+    "@primer/octicons-react": "^19.44.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-error-boundary": "^6.1.7",
