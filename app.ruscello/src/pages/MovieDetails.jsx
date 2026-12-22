@@ -52,7 +52,7 @@ function Details({ id, onBack }) {
         <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/80 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-neutral-950 to-transparent" />
 
-        <div className="relative flex gap-10 px-6 pb-12 pt-16 md:px-12">
+        <div className="relative flex gap-10 px-6 pb-12 pt-28 md:px-12">
           <img src={mediaUrl(movie.posterLarge || movie.poster)} alt="" className="hidden w-64 shrink-0 self-start rounded-lg shadow-2xl md:block" />
           <div className="max-w-3xl space-y-5">
             <h1 className="text-4xl font-bold md:text-5xl">{movie.title}</h1>

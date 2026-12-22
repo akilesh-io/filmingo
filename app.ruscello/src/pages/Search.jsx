@@ -1,0 +1,183 @@
+import { Suspense, use, useEffect, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { XIcon } from "@primer/octicons-react";
+import { getSearchOptions, searchMovies } from "@/api/catalog";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import FilterSelect from "@/components/FilterSelect";
+import MovieCard from "@/components/browse/MovieCard";
+import { MovieRowSkeleton } from "@/components/browse/MovieRow";
+import { primaryButton } from "@/components/browse/styles";
+import { FocusContext, setFocus } from "@/tv/navigation";
+import TvButton from "@/tv/TvButton";
+import useBackKey from "@/tv/useBackKey";
+import useTvFocusable from "@/tv/useTvFocusable";
+
+const FILTERS_FOCUS_KEY = "SEARCH_FILTERS";
+const FILTER_NAMES = ["genre", "quality", "rating", "year", "language", "sort"];
+const SORT_LABELS = { popular: "Most downloaded", latest: "Latest", liked: "Most liked", rating: "Top rated", year: "Release year" };
+const languageName = (code) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code);
+  } catch {
+    return code;
+  }
+};
+
+// Advanced search over every source: text (in the top bar) plus genre, quality, rating,
+// year, language and sort. All of it lives in the URL (/search?q=&genre=...), so Back and
+// links restore a search.
+export default function Search() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = Object.fromEntries(["q", ...FILTER_NAMES].map((k) => [k, searchParams.get(k) ?? ""]));
+  const key = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+
+  useBackKey(() => navigate("/"));
+  useEffect(() => {
+    setFocus(FILTERS_FOCUS_KEY);
+  }, []);
+
+  const setFilter = (name, value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <div className="min-h-screen space-y-6 bg-neutral-950 px-6 pb-16 pt-28 text-white md:px-12">
+      <h1 className="text-3xl font-bold">
+        Advanced search
+        {filters.q && <span className="font-normal text-neutral-400"> for “{filters.q}”</span>}
+      </h1>
+
+      <ErrorBoundary label="Couldn't load the filters">
+        <Suspense fallback={<div className="h-11 w-2/3 animate-pulse rounded-md bg-neutral-800" />}>
+          <Filters filters={filters} onChange={setFilter} onClear={() => setSearchParams(filters.q ? { q: filters.q } : {}, { replace: true })} />
+        </Suspense>
+      </ErrorBoundary>
+
+      <ErrorBoundary label="Search failed" resetKeys={[key]}>
+        <Suspense fallback={<MovieRowSkeleton title="Searching…" />}>
+          {/* Keyed by the search: new filters start again from the first batch. */}
+          <Results key={key} filters={filters} />
+        </Suspense>
+      </ErrorBoundary>
+    </div>
+  );
+}
+
+function Filters({ filters, onChange, onClear }) {
+  const options = use(getSearchOptions());
+  const { ref, focusKey } = useTvFocusable({ focusKey: FILTERS_FOCUS_KEY, saveLastFocusedChild: true });
+  const [open, setOpen] = useState(null);
+  const any = { value: "", label: "Any" };
+  const thisYear = new Date().getFullYear();
+
+  const selects = [
+    { name: "genre", label: "Genre", options: [any, ...options.genres.map((g) => ({ value: g, label: g }))] },
+    { name: "quality", label: "Quality", options: [any, ...options.qualities.map((q) => ({ value: q, label: q.replace(".x265", " HEVC") }))] },
+    options.minRating && {
+      name: "rating",
+      label: "Rating",
+      options: [any, ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map((r) => ({ value: String(r), label: `${r}+ ★` }))],
+    },
+    options.year && {
+      name: "year",
+      label: "Year",
+      options: [any, ...Array.from({ length: thisYear - 1949 }, (_, i) => String(thisYear - i)).map((y) => ({ value: y, label: y }))],
+    },
+    {
+      name: "language",
+      label: "Language",
+      options: [any, ...options.languages.map((l) => ({ value: l, label: languageName(l) })).sort((a, b) => a.label.localeCompare(b.label))],
+    },
+    { name: "sort", label: "Sort by", options: options.sorts.map((s) => ({ value: s === "popular" ? "" : s, label: SORT_LABELS[s] ?? s })) },
+  ].filter(Boolean);
+
+  const active = FILTER_NAMES.some((n) => filters[n]);
+
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className="flex flex-wrap items-center gap-3">
+        {selects.map((s) => (
+          <FilterSelect
+            key={s.name}
+            {...s}
+            value={filters[s.name]}
+            open={open === s.name}
+            onOpen={() => setOpen(s.name)}
+            onClose={() => setOpen(null)}
+            onChange={(v) => onChange(s.name, v)}
+          />
+        ))}
+        {active && (
+          <TvButton focusKey="FILTER_CLEAR" className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-neutral-300 hover:text-white" onClick={onClear}>
+            <XIcon size={16} /> Clear filters
+          </TvButton>
+        )}
+      </div>
+    </FocusContext.Provider>
+  );
+}
+
+// Results come in batches; "Search further" loads the next one.
+function Results({ filters }) {
+  const [batches, setBatches] = useState(1);
+  const navigate = useNavigate();
+  const openMovie = (movie) => navigate(`/movie/${movie.id}`);
+  return (
+    <div className="space-y-6">
+      {Array.from({ length: batches }, (_, i) => (
+        <Suspense key={i} fallback={<MovieRowSkeleton title="Searching further…" />}>
+          <Batch filters={filters} page={i + 1} last={i + 1 === batches} onMore={() => setBatches(batches + 1)} onSelect={openMovie} />
+        </Suspense>
+      ))}
+    </div>
+  );
+}
+
+function Batch({ filters, page, last, onMore, onSelect }) {
+  const { items, total, hasMore } = use(searchMovies(filters, page));
+  const { state } = useLocation();
+  const gridKey = `RESULTS_${page}`;
+
+  // Arriving from the top bar's search: go straight to the results.
+  useEffect(() => {
+    if (page === 1 && state?.focusResults && items.length) setFocus(gridKey);
+  }, [page, state, items.length, gridKey]);
+
+  return (
+    <section className="space-y-4">
+      {page === 1 && (
+        <p className="text-lg text-neutral-300">
+          {total != null
+            ? `${total.toLocaleString()} ${total === 1 ? "movie" : "movies"}`
+            : items.length
+              ? "Matches from the first movies searched"
+              : "No matches in the first movies searched"}
+        </p>
+      )}
+      {page > 1 && !items.length && <p className="text-neutral-400">No matches in this batch.</p>}
+      {items.length > 0 && <Grid focusKey={gridKey} movies={items} onSelect={onSelect} />}
+      {last && hasMore && (
+        <TvButton focusKey={`MORE_${page}`} className={primaryButton} onClick={onMore}>
+          {total != null ? "More results" : "Search further"}
+        </TvButton>
+      )}
+    </section>
+  );
+}
+
+function Grid({ focusKey: key, movies, onSelect }) {
+  const { ref, focusKey } = useTvFocusable({ focusKey: key, saveLastFocusedChild: true });
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4 py-2 md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+        {movies.map((movie) => (
+          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} />
+        ))}
+      </div>
+    </FocusContext.Provider>
+  );
+}
