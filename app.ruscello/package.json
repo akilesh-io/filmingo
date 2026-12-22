@@ -21,7 +21,6 @@
     "react-player": "^3.4.0",
     "react-router": "^8.5.5",
     "screenfull": "^6.0.2",
-    "socket.io-client": "^4.8.4",
     "sonner": "^2.0.8"
   },
   "devDependencies": {

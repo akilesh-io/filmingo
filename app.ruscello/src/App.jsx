@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import Browse from "@/pages/Browse";
 import MovieDetails from "@/pages/MovieDetails";
-import Room from "@/pages/Room";
+import Watch from "@/pages/Watch";
 
 export default function App() {
   return (
@@ -10,7 +10,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Browse />} />
         <Route path="/movie/:id" element={<MovieDetails />} />
-        <Route path="/room/:id" element={<Room />} />
+        <Route path="/watch/:id" element={<Watch />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster theme="dark" />

@@ -1,25 +1,25 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useParams } from "react-router";
 import ReactPlayer from "react-player";
 import screenfull from "screenfull";
 
 import Control, { PLAY_FOCUS_KEY } from "@/components/Control";
 import { formatTime } from "@/components/format";
-import { socket } from "@/context/socketUrl";
 import { pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
 import { getRemoteAction, isEditable } from "@/tv/remoteKeys";
 
 // Hide the overlay controls after this long without mouse or remote activity (while playing).
 const CONTROLS_IDLE_MS = 3000;
 
-export default function Video({ videoFilePath }) {
+// Video player with overlay controls for mouse and TV remotes. `src` is any URL react-player
+// takes (file, HLS, YouTube...). `autoPlay` starts playback (the click that opened the page
+// counts as the user gesture browsers want for sound).
+export default function Video({ src, autoPlay = false }) {
   const videoPlayerRef = useRef(null);
   const videoAndControl = useRef(null);
   const lastActivity = useRef(0);
   const [controlsVisible, setControlsVisible] = useState(true);
-  const { id: roomName } = useParams();
   const [videoState, setVideoState] = useState({
-    playing: false,
+    playing: autoPlay,
     muted: false,
     volume: 1,
     played: 0, // fraction 0–1
@@ -48,16 +48,12 @@ export default function Video({ videoFilePath }) {
 
   const playPauseHandler = () => {
     setVideoState((s) => ({ ...s, playing: !s.playing }));
-    socket.emit("playPause", playing, { room: roomName });
   };
 
-  // Seek by `delta` seconds locally and send the same absolute time to the room.
+  // Seek by `delta` seconds.
   const skipBy = (delta) => {
     const p = player();
-    if (!p) return;
-    const target = p.currentTime + delta;
-    seekToSeconds(target);
-    socket.emit("Winds", target, { room: roomName });
+    if (p) seekToSeconds(p.currentTime + delta);
   };
   const rewindHandler = () => skipBy(-5);
   const fastForwardHandler = () => skipBy(10);
@@ -90,7 +86,6 @@ export default function Video({ videoFilePath }) {
     const percent = Number(value);
     setVideoState((s) => ({ ...s, played: percent / 100 }));
     seekToFraction(percent / 100);
-    socket.emit("videoSeek", percent, { room: roomName });
   };
 
   const seekMouseUpHandler = (_e, value) => {
@@ -119,37 +114,6 @@ export default function Video({ videoFilePath }) {
     lastActivity.current = Date.now();
     setControlsVisible(true);
   };
-
-  const syncVideoHandler = () => {
-    const p = player();
-    if (p) socket.emit("syncVideo", p.currentTime, { room: roomName });
-  };
-
-  useEffect(() => {
-    // The sender emits its state *before* toggling, so the receiver inverts it.
-    const onPlayPause = (wasPlaying) => {
-      setVideoState((s) => ({ ...s, playing: !wasPlaying }));
-    };
-    const onSeek = (percent) => {
-      const p = videoPlayerRef.current;
-      if (p && Number.isFinite(p.duration)) p.currentTime = (Number(percent) / 100) * p.duration;
-    };
-    const onSeekToTime = (seconds) => {
-      const p = videoPlayerRef.current;
-      if (p) p.currentTime = Number(seconds);
-    };
-
-    socket.on("updatePlayPause", onPlayPause);
-    socket.on("updateSeek", onSeek);
-    socket.on("updateWinds", onSeekToTime);
-    socket.on("updateVideo", onSeekToTime);
-    return () => {
-      socket.off("updatePlayPause", onPlayPause);
-      socket.off("updateSeek", onSeek);
-      socket.off("updateWinds", onSeekToTime);
-      socket.off("updateVideo", onSeekToTime);
-    };
-  }, []);
 
   function handleClickFullscreen() {
     if (!screenfull.isEnabled || !videoAndControl.current) return;
@@ -235,7 +199,7 @@ export default function Video({ videoFilePath }) {
     e.preventDefault();
   });
   useEffect(() => {
-    // Capture phase: runs before page-level handlers (e.g. the room's Back -> home), which
+    // Capture phase: runs before page-level handlers (e.g. the watch page's Back), which
     // skip the event once this has consumed it (preventDefault).
     const listener = (e) => onKeyDown(e);
     window.addEventListener("keydown", listener, true);
@@ -256,7 +220,7 @@ export default function Video({ videoFilePath }) {
           <ReactPlayer
             className="object-cover p-0 m-0 pointer-events-none"
             ref={videoPlayerRef}
-            src={videoFilePath}
+            src={src}
             width="100%"
             height="100%"
             playing={playing}
@@ -286,7 +250,6 @@ export default function Video({ videoFilePath }) {
               onMouseSeekDown={onSeekMouseDownHandler}
               fullScreen={fullScreen}
               handleClickFullscreen={handleClickFullscreen}
-              onSync={syncVideoHandler}
             />
           </div>
         </div>

@@ -8,7 +8,6 @@ import VolumeUp from "@mui/icons-material/VolumeUp";
 import VolumeOff from "@mui/icons-material/VolumeOff";
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
-import SyncIcon from "@mui/icons-material/Sync";
 
 import styles from "@/styles/Control.module.css";
 import { FocusContext } from "@/tv/navigation";
@@ -64,7 +63,6 @@ const Control = ({
   onMouseSeekDown,
   fullScreen,
   handleClickFullscreen,
-  onSync,
 }) => {
   // Container: remembers the last focused control, and enters on Play the first time.
   const { ref, focusKey } = useTvFocusable({
@@ -118,10 +116,6 @@ const Control = ({
             <div className={styles.inner__controls}>
               <IconButton focusKey="PLAYER_PLAY_SMALL" label={playing ? "Pause" : "Play"} onClick={onPlayPause}>
                 {playing ? <Pause fontSize="medium" /> : <PlayArrow fontSize="medium" />}
-              </IconButton>
-
-              <IconButton focusKey="PLAYER_SYNC" label="Sync everyone to my time" onClick={onSync}>
-                <SyncIcon fontSize="medium" />
               </IconButton>
 
               <IconButton focusKey="PLAYER_MUTE" label={mute ? "Unmute" : "Mute"} onClick={onMute}>

@@ -2,7 +2,6 @@ import { useNavigate } from "react-router";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import { mediaUrl } from "@/api/catalog";
-import { newRoomPath } from "@/lib/rooms";
 import { FocusContext } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useTvFocusable from "@/tv/useTvFocusable";
@@ -42,9 +41,9 @@ function HeroBanner({ movie, onSelect }) {
                 focusKey="HERO_TRAILER"
                 scrollOptions={TOP_OF_PAGE}
                 className={primaryButton}
-                onClick={() => navigate(newRoomPath(movie.trailer.url))}
+                onClick={() => navigate(`/watch/${movie.id}`)}
               >
-                <PlayArrow /> Watch trailer together
+                <PlayArrow /> Play trailer
               </TvButton>
             )}
             <TvButton

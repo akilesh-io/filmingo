@@ -1,18 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import SearchIcon from "@mui/icons-material/Search";
-import GroupsIcon from "@mui/icons-material/Groups";
-import { newRoomPath } from "@/lib/rooms";
 import { FocusContext } from "@/tv/navigation";
-import TvButton from "@/tv/TvButton";
 import TvTextInput from "@/tv/TvTextInput";
 import useTvFocusable from "@/tv/useTvFocusable";
 
 export const SEARCH_FOCUS_KEY = "SEARCH_INPUT";
 
-// Fixed header: brand, search, and a button to start an empty watch-together room.
+// Fixed header: brand and search.
 export default function TopBar({ query, onSearch }) {
-  const navigate = useNavigate();
   const { ref, focusKey } = useTvFocusable({ focusKey: "TOP_BAR", saveLastFocusedChild: true });
 
   // The box follows the URL's query (e.g. cleared by Back) but is otherwise the user's.
@@ -42,13 +37,6 @@ export default function TopBar({ query, onSearch }) {
               onSubmit={(value) => onSearch(value.trim())}
             />
           </label>
-          <TvButton
-            focusKey="NEW_ROOM"
-            className="inline-flex h-11 items-center gap-2 rounded-md bg-primaryLight px-4 font-semibold text-white hover:bg-primary"
-            onClick={() => navigate(newRoomPath())}
-          >
-            <GroupsIcon /> New room
-          </TvButton>
         </div>
       </FocusContext.Provider>
     </header>

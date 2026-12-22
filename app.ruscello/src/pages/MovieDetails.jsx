@@ -9,7 +9,6 @@ import { getMovie, getSimilar, mediaUrl } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
 import { primaryButton, secondaryButton } from "@/components/browse/styles";
-import { newRoomPath } from "@/lib/rooms";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -73,9 +72,9 @@ function Details({ id, onBack }) {
                     focusKey="DETAILS_TRAILER"
                     scrollOptions={TOP_OF_PAGE}
                     className={primaryButton}
-                    onClick={() => navigate(newRoomPath(movie.trailer.url))}
+                    onClick={() => navigate(`/watch/${movie.id}`)}
                   >
-                    <PlayArrow /> Watch trailer together
+                    <PlayArrow /> Play trailer
                   </TvButton>
                 )}
                 <TvButton focusKey="DETAILS_BACK" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={onBack}>
