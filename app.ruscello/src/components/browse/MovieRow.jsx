@@ -1,0 +1,57 @@
+import { use } from "react";
+import { getRow } from "@/api/catalog";
+import { FocusContext } from "@/tv/navigation";
+import useTvFocusable from "@/tv/useTvFocusable";
+import MovieCard from "./MovieCard";
+
+const CARD_WIDTH = "w-36 md:w-44 2xl:w-52";
+
+// A titled, horizontally scrolling row of posters. The row is a focus container that
+// remembers its last focused card, so moving up/down between rows returns to it.
+// Empty rows render nothing (and register no focus container).
+export function MovieRowView(props) {
+  return props.movies.length ? <RowContent {...props} /> : null;
+}
+
+function RowContent({ rowKey, title, movies, onSelect }) {
+  const { ref, focusKey } = useTvFocusable({ focusKey: `ROW_${rowKey}`, saveLastFocusedChild: true });
+
+  return (
+    <section className="space-y-1">
+      <h2 className="px-6 text-xl font-semibold text-white md:px-12">{title}</h2>
+      <FocusContext.Provider value={focusKey}>
+        {/* `relative` makes this the cards' offset parent, so navigation accounts for its scroll. */}
+        <div ref={ref} className="no-scrollbar relative flex gap-3 overflow-x-auto px-6 py-4 md:px-12">
+          {movies.map((movie) => (
+            <MovieCard
+              key={movie.id}
+              movie={movie}
+              focusKey={`CARD_${rowKey}_${movie.id}`}
+              onSelect={onSelect}
+              className={CARD_WIDTH}
+            />
+          ))}
+        </div>
+      </FocusContext.Provider>
+    </section>
+  );
+}
+
+// A home row, filled from GET /api/v1/rows/:rowId. Suspends while loading.
+export default function MovieRow({ rowId, ...props }) {
+  const { items } = use(getRow(rowId));
+  return <MovieRowView rowKey={rowId} movies={items} {...props} />;
+}
+
+export function MovieRowSkeleton({ title }) {
+  return (
+    <section className="space-y-1" aria-busy="true">
+      <h2 className="px-6 text-xl font-semibold text-white/60 md:px-12">{title}</h2>
+      <div className="flex gap-3 overflow-hidden px-6 py-4 md:px-12">
+        {Array.from({ length: 10 }, (_, i) => (
+          <div key={i} className={`${CARD_WIDTH} aspect-[2/3] shrink-0 animate-pulse rounded-md bg-neutral-800`} />
+        ))}
+      </div>
+    </section>
+  );
+}

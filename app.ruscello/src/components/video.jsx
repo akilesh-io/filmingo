@@ -219,17 +219,27 @@ export default function Video({ videoFilePath }) {
         if (!fullScreen) return;
         handleClickFullscreen();
         break;
-      default:
-        if (controlsWereHidden && e.key === "ArrowLeft") rewindHandler();
-        else if (controlsWereHidden && e.key === "ArrowRight") fastForwardHandler();
+      default: {
+        if (!controlsWereHidden) return;
+        if (e.key === "ArrowLeft") rewindHandler();
+        else if (e.key === "ArrowRight") fastForwardHandler();
+        // A key that woke the hidden controls (or seeked) must not also navigate or press
+        // the focused control. Spatial navigation listens later on window (bubble phase).
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"].includes(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
         return;
+      }
     }
     e.preventDefault();
   });
   useEffect(() => {
+    // Capture phase: runs before page-level handlers (e.g. the room's Back -> home), which
+    // skip the event once this has consumed it (preventDefault).
     const listener = (e) => onKeyDown(e);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
   }, []);
 
   return (
