@@ -1,12 +1,12 @@
 import { Suspense, use, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
+import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, GlobeIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
 import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
 import { primaryButton, secondaryButton } from "@/components/browse/styles";
-import { canPlay, formatTime, pickDownload, watchPath } from "@/lib/playback";
+import { canPlay, formatTime, pickDownload, streamProgressId, watchOnlinePath, watchPath } from "@/lib/playback";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -41,6 +41,9 @@ export default function MovieDetails() {
 
 function Details({ id, onBack }) {
   const navigate = useNavigate();
+  // Opened from API streaming: watching online comes first.
+  const [searchParams] = useSearchParams();
+  const preferOnline = searchParams.get("from") === "api";
   const movie = use(getMovie(id));
   const mine = use(getMyState(id));
   const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true });
@@ -67,7 +70,7 @@ function Details({ id, onBack }) {
 
             <FocusContext.Provider value={focusKey}>
               <div ref={ref} className="flex flex-wrap gap-3">
-                <PlayButton movie={movie} progress={mine.progress} />
+                <PlayButtons movie={movie} progress={mine.progress} preferOnline={preferOnline} />
                 <ListButton movieId={movie.id} inList={mine.inList} />
                 <TvButton focusKey="DETAILS_BACK" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={onBack}>
                   <ArrowLeftIcon size={24} /> Back
@@ -97,22 +100,44 @@ function Details({ id, onBack }) {
   );
 }
 
-// Play (or Resume) the best version this device can play.
-function PlayButton({ movie, progress }) {
+// Play the torrent (the best version this device can play) and watch online (the first
+// embed player). Resume continues the way it was last watched, and that comes first;
+// otherwise online comes first when the movie was opened from API streaming.
+function PlayButtons({ movie, progress, preferOnline }) {
   const navigate = useNavigate();
+  const streams = movie.streams ?? [];
+  const resumeStream = progress && streams.find((s) => streamProgressId(s.id) === progress.downloadId);
+  const stream = resumeStream ?? streams[0];
   const resumeDownload = progress && movie.downloads.find((d) => d.id === progress.downloadId && canPlay(d));
   const download = resumeDownload ?? pickDownload(movie.downloads);
-  if (!download) return null;
-  return (
+  const resume = progress && `Resume from ${formatTime(progress.position)}`;
+
+  const torrent = download && {
+    key: "torrent",
+    path: watchPath(movie.id, download.id),
+    label: resume && !resumeStream ? resume : `Play ${download.quality}`,
+    Icon: PlayIcon,
+  };
+  const online = stream && {
+    key: "online",
+    path: watchOnlinePath(movie.id, stream.id),
+    label: resumeStream ? `${resume} online` : "Watch online",
+    Icon: GlobeIcon,
+  };
+  const onlineFirst = resumeStream ? true : resumeDownload ? false : preferOnline || !torrent;
+  const buttons = (onlineFirst ? [online, torrent] : [torrent, online]).filter(Boolean);
+
+  return buttons.map(({ key, path, label, Icon }, i) => (
     <TvButton
-      focusKey="DETAILS_PLAY"
+      key={key}
+      focusKey={i === 0 ? "DETAILS_PLAY" : "DETAILS_PLAY_ALT"}
       scrollOptions={TOP_OF_PAGE}
-      className={primaryButton}
-      onClick={() => navigate(watchPath(movie.id, download.id))}
+      className={i === 0 ? primaryButton : secondaryButton}
+      onClick={() => navigate(path)}
     >
-      <PlayIcon size={24} /> {progress ? `Resume from ${formatTime(progress.position)}` : `Play ${download.quality}`}
+      <Icon size={24} /> {label}
     </TvButton>
-  );
+  ));
 }
 
 function ListButton({ movieId, inList: initial }) {

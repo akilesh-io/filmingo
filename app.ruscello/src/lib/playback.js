@@ -28,3 +28,9 @@ export function formatTime(seconds) {
 }
 
 export const watchPath = (movieId, downloadId) => `/watch/${movieId}${downloadId ? `?dl=${downloadId}` : ""}`;
+
+// Online (embed player) playback. Its progress is saved with downloadId "stream:<playerId>",
+// so Resume knows to reopen the same player.
+export const watchOnlinePath = (movieId, streamId) => `/watch/${movieId}?stream=${encodeURIComponent(streamId)}`;
+export const streamProgressId = (streamId) => `stream:${streamId}`;
+export const progressStreamId = (downloadId) => (downloadId?.startsWith("stream:") ? downloadId.slice(7) : null);

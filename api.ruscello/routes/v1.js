@@ -3,14 +3,16 @@
 //
 //   GET /api/v1                                   API info and providers
 //   GET /api/v1/home?source=                      { hero, rows: [{ id, title }] }; `source`
-//                                                 ("torrent", "api") limits it to those providers
-//                                                 and leaves out the personal rows
+//                                                 limits it to torrent catalogues, or (api) to
+//                                                 those an embed player can play, and leaves
+//                                                 out the personal rows
 //   GET /api/v1/rows/:rowId?page=                 { id, title, items, page, hasMore }
 //   GET /api/v1/search/options                    filter values, merged from every catalog
 //   GET /api/v1/search?q=&genre=&quality=&rating=&year=&language=&sort=&page=
 //                                                 { items, total | null, page, hasMore }, from
 //                                                 every catalog that supports the filters
-//   GET /api/v1/movies/:id                        Details
+//   GET /api/v1/movies/:id                        Details, with `stream` on each download and
+//                                                 `streams` (embed players, for API streaming)
 //   GET /api/v1/movies/:id/similar                { items }
 //   GET /api/v1/movies/:id/downloads/:dl.torrent  the .torrent file
 //   GET /api/v1/movies/:id/downloads/:dl/stream   the video, streamed from the torrent (Range)
@@ -25,6 +27,7 @@
 // Home also lists personal rows (me.continue, me.list, me.because) when they have movies.
 const express = require("express");
 const { describe, primaryCatalog, providers, resolveId } = require("../providers");
+const { describePlayers, playableIds, streamsFor } = require("../providers/players");
 
 const catalogs = providers.filter((p) => p.catalog);
 const { getImage, sendDownload } = require("../lib/media");
@@ -74,6 +77,7 @@ async function movieDetails(id) {
   if (!movie) throw notFound("Movie not found");
   return {
     ...movie,
+    streams: streamsFor({ imdbId: movie.imdbId, tmdbId: movie.tmdbId }),
     downloads: movie.downloads.map((d) => ({
       ...d,
       stream: infoHashOf(d.magnet) ? `/api/v1/movies/${movie.id}/downloads/${d.id}/stream` : null,
@@ -108,7 +112,7 @@ function similarTo(id) {
 }
 
 router.get("/", (req, res) => {
-  res.json({ name: "Filmingo API", version: 1, providers: describe() });
+  res.json({ name: "Filmingo API", version: 1, providers: describe(), players: describePlayers() });
 });
 
 router.get("/home", async (req, res) => {
@@ -116,7 +120,7 @@ router.get("/home", async (req, res) => {
   if (source !== undefined && !["torrent", "api"].includes(source)) throw badRequest("source must be torrent or api");
   // The common home: personal rows, then every catalog's rows, the primary one first.
   const shown = source
-    ? catalogs.filter((p) => p.source === source)
+    ? catalogs.filter((p) => inSection(p, source))
     : [primaryCatalog, ...catalogs.filter((p) => p !== primaryCatalog)];
   const mine = source ? [] : (await personalRows()).map((r) => ({ id: `me.${r.key}`, title: r.title }));
   const rows = shown.flatMap((p) => p.catalog.rows().map((r) => ({ id: `${p.id}.${r.key}`, title: r.title })));
@@ -125,6 +129,13 @@ router.get("/home", async (req, res) => {
   const hero = first?.items.find((m) => m.backdrop && m.summary) ?? first?.items[0] ?? null;
   res.json({ hero, rows: [...mine, ...rows] });
 });
+
+// Torrent streaming lists torrent catalogues; API streaming lists API catalogues and any
+// other catalogue whose movies an embed player can play (by IMDb or TMDB id).
+function inSection(provider, source) {
+  if (provider.source === source) return true;
+  return source === "api" && (provider.ids ?? []).some((id) => playableIds().includes(id));
+}
 
 function resolveRowData(rowId, page = 1) {
   const { provider, key } = resolveRow(rowId);

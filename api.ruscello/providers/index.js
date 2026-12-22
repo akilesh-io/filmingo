@@ -25,9 +25,11 @@
 //     },
 //   }
 //
-// Planned: `streams?: { streams(details): [{ type: "embed", url, ... }] }` for embed-player
-// sources (e.g. vidy.st, keyed by TMDB id). Embeds are iframes the browser loads from the
-// provider itself, so unlike data and images they can't be proxied.
+// `ids` lists the external ids a provider's details carry ("imdbId", "tmdbId"). Embed players
+// (API streaming, providers/players.js and config.players) use them: a catalogue whose ids a
+// player accepts is listed under API streaming, and its details get `streams`. Embeds are
+// iframes the browser loads from the player itself, so unlike data and images they can't
+// be proxied.
 //
 // Summary: { id, title, year, rating, runtime, genres[], summary, certification, language,
 //            poster (2:3), backdrop (landscape, may be blurred: for page backgrounds),
@@ -35,12 +37,14 @@
 //            trailer: { type: "youtube", key, url, embed } | null }
 // `trailer.embed` is an iframe URL: like embed-player streams, the browser loads it from the
 // provider (the frontend uses it for muted card previews).
-// Details: Summary + { description, language, imdbId, posterLarge, screenshots[],
+// Details: Summary + { description, language, imdbId, tmdbId?, posterLarge, screenshots[],
 //            cast: [{ name, character, photo }],
 //            downloads: [{ id, quality, kind, codec, audioChannels, size, sizeBytes,
 //                          seeds, peers, uploadedAt, magnet, file }] }
+// (routes/v1.js adds `stream` to each download and `streams` for embed players.)
 // Image fields and `file` are /api/v1 paths (relative to the API origin), or null.
 const { allowHosts } = require("../lib/media");
+const config = require("../config");
 
 const PROVIDERS = [require("./yts")];
 
@@ -48,7 +52,7 @@ const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
 for (const p of PROVIDERS) allowHosts(p.mediaHosts ?? []);
 
 // The provider whose rows make up the home screen and which answers search.
-const primaryCatalog = byId.get(process.env.PRIMARY_CATALOG || "yts");
+const primaryCatalog = byId.get(config.primaryCatalog);
 if (!primaryCatalog?.catalog) throw new Error("PRIMARY_CATALOG must name a provider with a catalog");
 
 const notFound = (message) => Object.assign(new Error(message), { status: 404 });
@@ -66,7 +70,8 @@ function describe() {
     id: p.id,
     name: p.name,
     source: p.source,
-    capabilities: ["catalog", "downloads", "streams"].filter((c) => p[c]),
+    capabilities: ["catalog", "downloads"].filter((c) => p[c]),
+    ids: p.ids ?? [],
     primary: p === primaryCatalog,
   }));
 }

@@ -3,7 +3,6 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import NavBar from "@/components/NavBar";
 import Browse from "@/pages/Browse";
-import ComingSoon from "@/pages/ComingSoon";
 import MovieDetails from "@/pages/MovieDetails";
 import Search from "@/pages/Search";
 import Settings from "@/pages/Settings";
@@ -28,15 +27,7 @@ export default function App() {
         <Route element={<WithNavBar />}>
           <Route path="/" element={<Browse />} />
           <Route path="/torrents" element={<Browse source="torrent" />} />
-          <Route
-            path="/api-streaming"
-            element={
-              <ComingSoon title="API streaming">
-                Movies from streaming APIs such as vidy.st, played in their own embedded player. It needs a TMDB API key to
-                match movies across sources.
-              </ComingSoon>
-            }
-          />
+          <Route path="/api-streaming" element={<Browse source="api" />} />
           <Route path="/search" element={<Search />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/movie/:id" element={<MovieDetails />} />

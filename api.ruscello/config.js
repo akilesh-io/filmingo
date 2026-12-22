@@ -1,0 +1,46 @@
+// Every external URL the API uses, in one place. Environment variables override the hosts
+// that have moved before; the rest is edited here.
+
+module.exports = {
+  // Movie catalogues (data, images and torrents, all proxied through /api/v1).
+  catalogs: {
+    yts: {
+      // The YTS API host has moved before (yts.gg -> movies-api.accel.li).
+      apiUrl: process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2",
+    },
+  },
+
+  // The catalogue whose rows lead the home screen.
+  primaryCatalog: process.env.PRIMARY_CATALOG || "yts",
+
+  // API streaming: embed players. The browser loads these in an iframe straight from the
+  // player's site (they can't be proxied). Movies get a "Watch online" choice for every
+  // enabled player that can use one of their ids. Players are tried in this order.
+  //
+  //   id          short name, used in /watch URLs and saved progress (keep it stable)
+  //   name        shown in the app
+  //   enabled     false hides it without deleting it
+  //   movieUrl    the movie page, with {imdbId} (tt…) or {tmdbId} filled in; give
+  //               several templates as an array to fall back between id types
+  //   params      added to every URL
+  //   startParam  the query parameter for the start position in seconds, if any
+  //   events      how the player reports playback to the page (postMessage format), so
+  //               progress can be saved: "vidy", or null when it doesn't
+  players: [
+    {
+      id: "vidy",
+      name: "Vidy",
+      enabled: true,
+      // vidy.st redirects to www., and a redirect stops the iframe from autoplaying.
+      movieUrl: ["https://www.vidy.st/movie/{imdbId}", "https://www.vidy.st/movie/{tmdbId}"],
+      params: { color: "1F80E0", autoplay: "true" },
+      startParam: "progress",
+      events: "vidy",
+    },
+  ],
+
+  // Trailer previews on movie cards (an iframe, like the players).
+  trailers: {
+    youtubeEmbed: "https://www.youtube-nocookie.com/embed/{key}",
+  },
+};

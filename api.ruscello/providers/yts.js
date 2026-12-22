@@ -12,9 +12,9 @@
 // - sort_by=year/title return junk (year 0, empty titles) first, so they aren't offered.
 const { cachedJson, upstreamError } = require("../lib/cachedJson");
 const { imagePath } = require("../lib/media");
+const config = require("../config");
 
-// The API's host has moved before (yts.gg -> movies-api.accel.li), so keep it configurable.
-const BASE_URL = (process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2").replace(/\/+$/, "");
+const BASE_URL = config.catalogs.yts.apiUrl.replace(/\/+$/, "");
 const PAGE_SIZE = 20;
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -156,7 +156,7 @@ function trailer(code) {
     type: "youtube",
     key: code,
     url: `https://www.youtube.com/watch?v=${code}`,
-    embed: `https://www.youtube-nocookie.com/embed/${code}`,
+    embed: config.trailers.youtubeEmbed.replace("{key}", code),
   };
 }
 
@@ -204,6 +204,8 @@ module.exports = {
   id: "yts",
   name: "YTS",
   source: "torrent",
+  // Details carry an IMDb id, so embed players keyed by it can play these movies too.
+  ids: ["imdbId"],
   mediaHosts: ["yts.pw", "img.yts.pw"],
 
   catalog: {

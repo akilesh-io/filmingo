@@ -12,11 +12,12 @@ const lastFocus = new Map(); // source ("" = home) -> focus key
 
 // A streaming-style catalogue: hero and rows as the server lays them out.
 // Home (no `source`) has the personal rows and every source; `source="torrent"` only
-// torrent sources.
+// torrent sources; `source="api"` the catalogues an embed player can play (API streaming).
 export default function Browse({ source = "" }) {
   const navigate = useNavigate();
   const rootRef = useRef(null);
-  const openMovie = (movie) => navigate(`/movie/${movie.id}`);
+  // From API streaming, the movie page puts "Watch online" first.
+  const openMovie = (movie) => navigate(`/movie/${movie.id}${source === "api" ? "?from=api" : ""}`);
 
   // Restore focus after coming back, else start on the hero. (setFocus on a key that hasn't
   // mounted yet is applied when it mounts.) On the way out, remember it.
