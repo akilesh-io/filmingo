@@ -6,6 +6,7 @@ import Browse from "@/pages/Browse";
 import ComingSoon from "@/pages/ComingSoon";
 import MovieDetails from "@/pages/MovieDetails";
 import Search from "@/pages/Search";
+import Settings from "@/pages/Settings";
 
 // The player (and Shaka) loads only when something is played.
 const Watch = lazy(() => import("@/pages/Watch"));
@@ -37,10 +38,7 @@ export default function App() {
             }
           />
           <Route path="/search" element={<Search />} />
-          <Route
-            path="/settings"
-            element={<ComingSoon title="Settings">Playback, sources and personal data settings will live here.</ComingSoon>}
-          />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/movie/:id" element={<MovieDetails />} />
         </Route>
         <Route

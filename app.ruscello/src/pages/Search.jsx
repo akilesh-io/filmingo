@@ -4,7 +4,7 @@ import { XIcon } from "@primer/octicons-react";
 import { getSearchOptions, searchMovies } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import FilterSelect from "@/components/FilterSelect";
-import MovieCard, { CARD_HEIGHT } from "@/components/browse/MovieCard";
+import MovieCard from "@/components/browse/MovieCard";
 import { MovieRowSkeleton } from "@/components/browse/MovieRow";
 import { primaryButton } from "@/components/browse/styles";
 import { FocusContext, setFocus } from "@/tv/navigation";
@@ -177,7 +177,7 @@ function Grid({ focusKey: key, movies, onSelect }) {
       {/* Wrapping rows of equal-height cards: landscape and poster fallbacks mix cleanly. */}
       <div ref={ref} className="flex flex-wrap gap-4 py-2">
         {movies.map((movie) => (
-          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} className={CARD_HEIGHT} />
+          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} />
         ))}
       </div>
     </FocusContext.Provider>

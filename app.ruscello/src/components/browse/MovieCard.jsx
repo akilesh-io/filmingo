@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { mediaUrl } from "@/api/catalog";
 import useTvFocusable from "@/tv/useTvFocusable";
 import Rating from "@/components/Rating";
+import { useSetting } from "@/lib/settings";
+import { CARD_HEIGHTS } from "./styles";
 import TrailerPreview from "./TrailerPreview";
 
 // Keep the focused card's row near the middle of the screen while moving through rows.
@@ -10,34 +12,40 @@ const CARD_SCROLL = { block: "center", inline: "nearest", behavior: "smooth" };
 // through a row shouldn't start a player on every card passed.
 const PREVIEW_DELAY_MS = 1000;
 
-// Cards are sized by height (pass it in `className`, e.g. CARD_HEIGHT); the width follows
-// the image: a 16:9 landscape still when there is one, the 2:3 poster otherwise.
-export const CARD_HEIGHT = "h-36 md:h-40 2xl:h-48";
-// Landscape card widths at CARD_HEIGHT's breakpoints, so `srcset` picks the light still on a
+// Cards are sized by height, and the width follows the image. The "cardStyle" setting picks
+// the preferred shape, a 16:9 landscape still or the 2:3 poster, and the height that suits
+// it; a movie without that shape uses the other at the same height, so rows stay aligned.
+// (CARD_HEIGHTS, in ./styles.)
+// Landscape card widths at the landscape heights' breakpoints, so `srcset` picks the light still on a
 // 1080p TV and the large one on denser screens.
 const LANDSCAPE_SIZES = "(min-width: 1536px) 341px, (min-width: 768px) 284px, 256px";
 
-// The images a card can show, best first: the sharp still (two sizes), the backdrop (often
-// blurred, still landscape), then the poster. A failed image moves to the next.
-function imageChoices(movie) {
-  const choices = [];
+// The images a card can show, best first. Landscape: the sharp still (two sizes), then the
+// backdrop (often blurred). Poster: the 2:3 cover. The preferred shape goes first; a failed
+// image moves to the next.
+function imageChoices(movie, cardStyle) {
+  const landscape = [];
   if (movie.thumb) {
     const srcSet = movie.thumbLarge ? `${mediaUrl(movie.thumb)} 350w, ${mediaUrl(movie.thumbLarge)} 1280w` : undefined;
-    choices.push({ src: mediaUrl(movie.thumb), srcSet, landscape: true });
+    landscape.push({ src: mediaUrl(movie.thumb), srcSet, landscape: true });
   }
-  if (movie.backdrop) choices.push({ src: mediaUrl(movie.backdrop), landscape: true });
-  if (movie.poster) choices.push({ src: mediaUrl(movie.poster), landscape: false });
-  return choices;
+  if (movie.backdrop) landscape.push({ src: mediaUrl(movie.backdrop), landscape: true });
+  const poster = movie.poster ? [{ src: mediaUrl(movie.poster), landscape: false }] : [];
+  return cardStyle === "poster" ? [...poster, ...landscape] : [...landscape, ...poster];
 }
 
-// A movie card. Enter or click opens the movie (`onSelect(movie, focusKey)`). While it has
-// focus or hover, the trailer plays over it (muted) when there is one.
+// A movie card. Enter or click opens the movie (`onSelect(movie, focusKey)`). While a
+// landscape card has focus or hover, its trailer plays over it (muted) when there is one.
 export default function MovieCard({ movie, focusKey, onSelect, className = "" }) {
   const select = () => onSelect(movie, focusKey);
-  const [failed, setFailed] = useState(0);
-  const image = imageChoices(movie)[failed];
-  const landscape = image ? image.landscape : true;
-  const hasTrailer = Boolean(movie.trailer?.embed);
+  const cardStyle = useSetting("cardStyle");
+  // Failed images, counted per style: switching style starts from its first choice again.
+  const [failures, setFailures] = useState({ cardStyle, count: 0 });
+  const failed = failures.cardStyle === cardStyle ? failures.count : 0;
+  const image = imageChoices(movie, cardStyle)[failed];
+  const landscape = image ? image.landscape : cardStyle !== "poster";
+  // Trailers preview on landscape cards only: a 16:9 video in a 2:3 poster would be mostly bars.
+  const hasTrailer = landscape && Boolean(movie.trailer?.embed);
 
   const [preview, setPreview] = useState(false);
   const timer = useRef(null);
@@ -71,7 +79,7 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
       onMouseEnter={() => update({ hover: true })}
       onMouseLeave={() => update({ hover: false })}
       aria-label={`${movie.title} (${movie.year}), rated ${movie.rating}`}
-      className={`group relative shrink-0 overflow-hidden rounded-md bg-ink-800 text-left ${
+      className={`group relative shrink-0 overflow-hidden rounded-md bg-ink-800 text-left ${CARD_HEIGHTS[cardStyle]} ${
         landscape ? "aspect-video" : "aspect-[2/3]"
       } ${className}`}
     >
@@ -84,7 +92,7 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
           alt=""
           loading="lazy"
           className="h-full w-full object-cover"
-          onError={() => setFailed((n) => n + 1)}
+          onError={() => setFailures({ cardStyle, count: failed + 1 })}
         />
       )}
       {preview && <TrailerPreview trailer={movie.trailer} />}

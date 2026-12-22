@@ -2,7 +2,9 @@ import { use } from "react";
 import { getRow } from "@/api/catalog";
 import { FocusContext } from "@/tv/navigation";
 import useTvFocusable from "@/tv/useTvFocusable";
-import MovieCard, { CARD_HEIGHT } from "./MovieCard";
+import { useSetting } from "@/lib/settings";
+import MovieCard from "./MovieCard";
+import { CARD_HEIGHTS } from "./styles";
 
 // A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container that
 // remembers its last focused card, so moving up/down between rows returns to it.
@@ -26,7 +28,6 @@ function RowContent({ rowKey, title, movies, onSelect }) {
               movie={movie}
               focusKey={`CARD_${rowKey}_${movie.id}`}
               onSelect={onSelect}
-              className={CARD_HEIGHT}
             />
           ))}
         </div>
@@ -42,12 +43,14 @@ export default function MovieRow({ rowId, ...props }) {
 }
 
 export function MovieRowSkeleton({ title }) {
+  const cardStyle = useSetting("cardStyle");
+  const shape = cardStyle === "poster" ? "aspect-[2/3]" : "aspect-video";
   return (
     <section className="space-y-1" aria-busy="true">
       <h2 className="px-6 text-xl font-semibold text-white/60 md:px-12">{title}</h2>
       <div className="flex gap-3 overflow-hidden px-6 py-4 md:px-12">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className={`${CARD_HEIGHT} aspect-video shrink-0 animate-pulse rounded-md bg-ink-800`} />
+          <div key={i} className={`${CARD_HEIGHTS[cardStyle]} ${shape} shrink-0 animate-pulse rounded-md bg-ink-800`} />
         ))}
       </div>
     </section>
