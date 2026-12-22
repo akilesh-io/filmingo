@@ -50,10 +50,10 @@ export default function NavBar() {
   };
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 bg-gradient-to-b from-black/95 via-black/70 to-transparent">
+    <header className="fixed inset-x-0 top-0 z-40 bg-gradient-to-b from-ink-950 via-ink-950/80 to-transparent">
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 px-6 py-4 md:px-12">
-          <Link to="/" tabIndex={-1} className="justify-self-start text-2xl font-extrabold tracking-tight text-secondaryLight md:text-3xl">
+          <Link to="/" tabIndex={-1} className="justify-self-start text-2xl font-extrabold tracking-tight text-white md:text-3xl">
             Filmingo
           </Link>
           <nav aria-label="Sections" className="flex items-center gap-1 lg:gap-2">
@@ -62,7 +62,7 @@ export default function NavBar() {
             ))}
           </nav>
           <label className="relative flex items-center justify-self-end">
-            <SearchIcon size={20} className="pointer-events-none absolute left-3 text-neutral-400" />
+            <SearchIcon size={20} className="pointer-events-none absolute left-3 text-muted/80" />
             <TvTextInput
               focusKey={NAV_SEARCH_FOCUS_KEY}
               type="search"
@@ -70,7 +70,7 @@ export default function NavBar() {
               onChange={(e) => setText(e.target.value)}
               placeholder="Titles, actors, directors"
               aria-label="Search movies"
-              className="h-11 w-48 rounded-md border border-white/20 bg-black/60 pl-10 pr-3 text-white placeholder:text-neutral-400 xl:w-72"
+              className="h-11 w-48 rounded border border-transparent bg-white/10 pl-10 pr-3 text-white placeholder:text-muted/70 xl:w-72"
               onSubmit={submit}
             />
           </label>
@@ -92,11 +92,11 @@ function NavItem({ to, label }) {
       to={to}
       aria-current={active ? "page" : undefined}
       className={`whitespace-nowrap rounded-md px-3 py-2 text-base font-medium transition-colors lg:text-lg ${
-        active ? "font-semibold text-white" : "text-neutral-300 hover:text-white"
+        active ? "font-semibold text-white" : "text-muted hover:text-white"
       }`}
     >
       {label}
-      {active && <span className="mx-auto mt-1 block h-0.5 w-6 rounded bg-secondaryLight" aria-hidden="true" />}
+      {active && <span className="mx-auto mt-1 block h-0.5 w-6 rounded bg-accent" aria-hidden="true" />}
     </Link>
   );
 }

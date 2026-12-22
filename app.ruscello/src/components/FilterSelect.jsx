@@ -23,11 +23,11 @@ export default function FilterSelect({ name, label, value, options, open, onOpen
         aria-haspopup="dialog"
         aria-expanded={open}
         className={`inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-base ${
-          value ? "bg-white font-semibold text-black" : "bg-white/10 text-neutral-200 hover:bg-white/20"
+          value ? "bg-accent font-semibold text-white" : "bg-ink-800 text-white/85 hover:bg-ink-700"
         }`}
         onClick={onOpen}
       >
-        <span className={value ? "text-neutral-600" : "text-neutral-400"}>{label}:</span> {current.label}
+        <span className={value ? "text-white/75" : "text-muted/80"}>{label}:</span> {current.label}
         <TriangleDownIcon size={16} />
       </TvButton>
       {open && (
@@ -67,7 +67,7 @@ function OptionsDialog({ name, label, value, options, onPick, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-8" role="dialog" aria-modal="true" aria-label={label}>
-      <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-xl bg-neutral-900 p-6 shadow-2xl">
+      <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-xl border border-white/10 bg-ink-900 p-6 shadow-2xl">
         <h2 className="pb-4 text-2xl font-semibold text-white">{label}</h2>
         <FocusContext.Provider value={focusKey}>
           {/* `relative` makes this the options' offset parent, so navigation accounts for its scroll. */}
@@ -77,7 +77,7 @@ function OptionsDialog({ name, label, value, options, onPick, onClose }) {
                 key={o.value || "any"}
                 focusKey={optionKey(o.value)}
                 className={`flex items-center justify-between gap-2 rounded-md px-4 py-3 text-left text-base ${
-                  o.value === value ? "bg-white font-semibold text-black" : "bg-white/10 text-neutral-200 hover:bg-white/20"
+                  o.value === value ? "bg-accent font-semibold text-white" : "bg-ink-800 text-white/85 hover:bg-ink-700"
                 }`}
                 onClick={() => onPick(o.value)}
               >

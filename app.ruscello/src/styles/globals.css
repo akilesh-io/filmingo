@@ -1,11 +1,21 @@
 @import "tailwindcss";
 
+/* Brand tokens, named by role (components use these, never raw colours).
+   The look follows classic (pre-Disney) Hotstar: dark navy surfaces, a solid header bar,
+   flat solid-blue buttons with uppercase labels, white wordmark and focus, cool grey text. */
 @theme {
-  --color-primary: #146173;
-  --color-secondary: #f22233;
-  --color-tertiary: #bfae99;
-  --color-primaryLight: #16808c;
-  --color-secondaryLight: #d97777;
+  --color-accent: #1f80e0; /* main action, selection, progress, current section */
+  --color-accent-hover: #3a92ea; /* hover on accent surfaces */
+  --color-fg: #e1e6f0; /* body text */
+  --color-muted: #8f98b2; /* secondary text, inactive nav */
+  --color-ok: #3fbf7f; /* positive signals only: seeds, success toasts */
+  --color-danger-soft: #f07a7a; /* errors only */
+
+  /* Surfaces: dark navy, each step a little lighter (header and cards use 900/800). */
+  --color-ink-950: #0c111b;
+  --color-ink-900: #121926;
+  --color-ink-800: #192133;
+  --color-ink-700: #252f45;
 }
 
 /* Tailwind 4 resets buttons to cursor: default; keep v3's pointer. */
@@ -16,30 +26,22 @@
   }
 }
 
-html,
-body {
-  padding: 0;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
-    Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-@media (prefers-color-scheme: light) {
+/* Page defaults, in the base layer so Tailwind utilities (e.g. a link's text color) win.
+   The app is dark-only. */
+@layer base {
   html {
     color-scheme: dark;
   }
   body {
-    color: black;
-    background: white;
+    margin: 0;
+    background: var(--color-ink-950);
+    color: var(--color-fg);
+    font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans,
+      Droid Sans, Helvetica Neue, sans-serif;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
   }
 }
 
@@ -49,7 +51,7 @@ a {
  * large and high-contrast enough to read from across the room.
  */
 [data-focused="true"] {
-  outline: 4px solid var(--color-secondaryLight);
+  outline: 3px solid white;
   outline-offset: 4px;
   border-radius: 0.5rem;
   transform: scale(1.08);
@@ -63,7 +65,7 @@ input[data-focused="true"] {
 
 /* A text input being edited (real DOM focus after Enter). */
 input:focus-visible {
-  outline: 4px solid var(--color-primaryLight);
+  outline: 3px solid var(--color-accent);
   outline-offset: 4px;
 }
 
@@ -73,4 +75,17 @@ input:focus-visible {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Toasts (sonner) in the theme's surfaces; the icon carries the meaning. */
+[data-sonner-toaster] [data-sonner-toast] {
+  background: var(--color-ink-900);
+  color: var(--color-fg);
+  border-color: color-mix(in oklab, var(--color-muted) 20%, transparent);
+}
+[data-sonner-toast][data-type="success"] [data-icon] {
+  color: var(--color-ok);
+}
+[data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--color-danger-soft);
 }

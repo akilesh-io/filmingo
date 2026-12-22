@@ -20,15 +20,15 @@ export default function Watch() {
 
   return (
     <div className="fixed inset-0 bg-black text-white">
-      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]}>
-        <Suspense fallback={<p className="p-12 text-neutral-400">Loading…</p>}>
+      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
+        <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
           <WatchMovie id={id} downloadId={searchParams.get("dl")} />
         </Suspense>
       </ErrorBoundary>
       <TvButton
         focusKey="WATCH_BACK"
         aria-label="Back"
-        className="fixed left-4 top-5 z-50 inline-flex items-center gap-1 rounded-full bg-black/50 p-3 hover:bg-white/20"
+        className="fixed left-4 top-5 z-50 inline-flex items-center gap-1 rounded-full bg-black/50 p-3 hover:bg-ink-700"
         onClick={goBack}
       >
         <ArrowLeftIcon size={24} />
@@ -42,7 +42,7 @@ function WatchMovie({ id, downloadId }) {
   const { progress } = use(getMyState(id));
   const download = movie.downloads.find((d) => d.id === downloadId && d.stream) ?? pickDownload(movie.downloads);
   if (!download) {
-    return <p className="p-24 text-xl text-neutral-300">There's no version of {movie.title} this device can play.</p>;
+    return <p className="p-24 text-xl text-muted">There's no version of {movie.title} this device can play.</p>;
   }
 
   const save = (position, duration) =>

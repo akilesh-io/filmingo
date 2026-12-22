@@ -45,14 +45,14 @@ export default function Search() {
   };
 
   return (
-    <div className="min-h-screen space-y-6 bg-neutral-950 px-6 pb-16 pt-28 text-white md:px-12">
+    <div className="min-h-screen space-y-6 bg-ink-950 px-6 pb-16 pt-28 text-white md:px-12">
       <h1 className="text-3xl font-bold">
         Advanced search
-        {filters.q && <span className="font-normal text-neutral-400"> for “{filters.q}”</span>}
+        {filters.q && <span className="font-normal text-muted/80"> for “{filters.q}”</span>}
       </h1>
 
       <ErrorBoundary label="Couldn't load the filters">
-        <Suspense fallback={<div className="h-11 w-2/3 animate-pulse rounded-md bg-neutral-800" />}>
+        <Suspense fallback={<div className="h-11 w-2/3 animate-pulse rounded-md bg-ink-800" />}>
           <Filters filters={filters} onChange={setFilter} onClear={() => setSearchParams(filters.q ? { q: filters.q } : {}, { replace: true })} />
         </Suspense>
       </ErrorBoundary>
@@ -112,7 +112,7 @@ function Filters({ filters, onChange, onClear }) {
           />
         ))}
         {active && (
-          <TvButton focusKey="FILTER_CLEAR" className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-neutral-300 hover:text-white" onClick={onClear}>
+          <TvButton focusKey="FILTER_CLEAR" className="inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-muted hover:text-white" onClick={onClear}>
             <XIcon size={16} /> Clear filters
           </TvButton>
         )}
@@ -150,7 +150,7 @@ function Batch({ filters, page, last, onMore, onSelect }) {
   return (
     <section className="space-y-4">
       {page === 1 && (
-        <p className="text-lg text-neutral-300">
+        <p className="text-lg text-muted">
           {total != null
             ? `${total.toLocaleString()} ${total === 1 ? "movie" : "movies"}`
             : items.length
@@ -158,7 +158,7 @@ function Batch({ filters, page, last, onMore, onSelect }) {
               : "No matches in the first movies searched"}
         </p>
       )}
-      {page > 1 && !items.length && <p className="text-neutral-400">No matches in this batch.</p>}
+      {page > 1 && !items.length && <p className="text-muted/80">No matches in this batch.</p>}
       {items.length > 0 && <Grid focusKey={gridKey} movies={items} onSelect={onSelect} />}
       {last && hasMore && (
         <TvButton focusKey={`MORE_${page}`} className={primaryButton} onClick={onMore}>

@@ -20,16 +20,16 @@ function HeroBanner({ movie, onSelect }) {
     <section className="relative flex h-[75vh] min-h-[28rem] items-end">
       <img src={mediaUrl(movie.backdrop)} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-neutral-950 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink-950 to-transparent" />
 
       <div className="relative max-w-2xl space-y-4 px-6 pb-24 md:px-12">
         <h1 className="text-4xl font-bold text-white drop-shadow md:text-6xl">{movie.title}</h1>
-        <p className="text-neutral-200">
-          <span className="font-semibold text-green-400">★ {movie.rating}</span> · {movie.year}
+        <p className="text-white/85">
+          <span className="font-semibold text-muted">★ {movie.rating}</span> · {movie.year}
           {movie.runtime && ` · ${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`}
           {movie.certification && ` · ${movie.certification}`} · {movie.genres.slice(0, 3).join(", ")}
         </p>
-        <p className="line-clamp-3 text-lg text-neutral-200">{movie.summary}</p>
+        <p className="line-clamp-3 text-lg text-white/85">{movie.summary}</p>
 
         <FocusContext.Provider value={focusKey}>
           <div ref={ref} className="flex gap-3 pt-2">
@@ -49,5 +49,5 @@ function HeroBanner({ movie, onSelect }) {
 }
 
 export function HeroSkeleton() {
-  return <section className="h-[75vh] min-h-[28rem] animate-pulse bg-neutral-900" aria-busy="true" />;
+  return <section className="h-[75vh] min-h-[28rem] animate-pulse bg-ink-900" aria-busy="true" />;
 }

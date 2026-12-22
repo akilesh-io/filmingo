@@ -7,18 +7,19 @@ import TvButton from "@/tv/TvButton";
 // clears failed API requests, so they are fetched again.
 // (React only lets class components catch render errors, so the class lives in
 // react-error-boundary and this stays a function component.)
-export default function ErrorBoundary({ label = "Couldn't load this", resetKeys, children }) {
+// className adds to the fallback: page-level boundaries pass top padding to clear the nav bar.
+export default function ErrorBoundary({ label = "Couldn't load this", resetKeys, className = "", children }) {
   return (
     <BaseErrorBoundary
       resetKeys={resetKeys}
       onReset={clearFailedRequests}
       fallbackRender={({ error, resetErrorBoundary }) => (
-        <div className="flex items-center gap-4 px-6 py-6 text-neutral-300 md:px-12">
+        <div className={`flex items-center gap-4 px-6 py-6 text-danger-soft md:px-12 ${className}`}>
           <span>
             {label}: {error.message}
           </span>
           <TvButton
-            className="rounded-md bg-white/20 px-4 py-2 font-semibold text-white hover:bg-white/30"
+            className="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-hover"
             onClick={resetErrorBoundary}
           >
             Retry

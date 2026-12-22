@@ -28,9 +28,9 @@ export default function MovieDetails() {
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-neutral-950 pb-16 text-white">
-      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]}>
-        <Suspense fallback={<div className="h-[70vh] animate-pulse bg-neutral-900" aria-busy="true" />}>
+    <div className="min-h-screen bg-ink-950 pb-16 text-white">
+      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-28">
+        <Suspense fallback={<div className="h-[70vh] animate-pulse bg-ink-900" aria-busy="true" />}>
           <Details id={id} onBack={goBack} />
         </Suspense>
       </ErrorBoundary>
@@ -49,20 +49,20 @@ function Details({ id, onBack }) {
     <>
       <section className="relative">
         <img src={mediaUrl(movie.backdrop)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
-        <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/80 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-neutral-950 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-ink-950 to-transparent" />
 
         <div className="relative flex gap-10 px-6 pb-12 pt-28 md:px-12">
           <img src={mediaUrl(movie.posterLarge || movie.poster)} alt="" className="hidden w-64 shrink-0 self-start rounded-lg shadow-2xl md:block" />
           <div className="max-w-3xl space-y-5">
             <h1 className="text-4xl font-bold md:text-5xl">{movie.title}</h1>
-            <p className="text-lg text-neutral-300">
-              <span className="font-semibold text-green-400">★ {movie.rating}</span> · {movie.year}
+            <p className="text-lg text-muted">
+              <span className="font-semibold text-muted">★ {movie.rating}</span> · {movie.year}
               {movie.runtime && ` · ${hours ? `${hours}h ` : ""}${movie.runtime % 60}m`}
               {movie.certification && ` · ${movie.certification}`}
               {movie.language && ` · ${movie.language.toUpperCase()}`}
             </p>
-            <p className="text-neutral-400">{movie.genres.join(" · ")}</p>
+            <p className="text-muted/80">{movie.genres.join(" · ")}</p>
 
             <FocusContext.Provider value={focusKey}>
               <div ref={ref} className="flex flex-wrap gap-3">
@@ -74,10 +74,10 @@ function Details({ id, onBack }) {
               </div>
             </FocusContext.Provider>
 
-            {movie.description && <p className="text-lg leading-relaxed text-neutral-200">{movie.description}</p>}
+            {movie.description && <p className="text-lg leading-relaxed text-white/85">{movie.description}</p>}
             {movie.cast.length > 0 && (
-              <p className="text-neutral-400">
-                <span className="text-neutral-500">Cast: </span>
+              <p className="text-muted/80">
+                <span className="text-muted/60">Cast: </span>
                 {movie.cast.map((c) => c.name).join(", ")}
               </p>
             )}
@@ -153,22 +153,22 @@ function Downloads({ movie }) {
       <FocusContext.Provider value={focusKey}>
         <ul ref={ref} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {movie.downloads.map((t) => (
-            <li key={t.id} className="flex items-center gap-4 rounded-lg bg-neutral-900 p-4">
+            <li key={t.id} className="flex items-center gap-4 rounded-lg bg-ink-900 p-4">
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">
-                  {t.quality} <span className="text-sm font-normal capitalize text-neutral-400">{t.kind}</span>
+                  {t.quality} <span className="text-sm font-normal capitalize text-muted/80">{t.kind}</span>
                 </p>
-                <p className="text-sm text-neutral-400">
+                <p className="text-sm text-muted/80">
                   {t.size} · {t.codec} · {t.audioChannels} ch
                 </p>
                 <p className="text-sm">
-                  <span className="text-green-400">▲ {t.seeds}</span> <span className="text-neutral-400">▼ {t.peers}</span>
+                  <span className="text-ok">▲ {t.seeds}</span> <span className="text-muted/80">▼ {t.peers}</span>
                 </p>
               </div>
               {canPlay(t) && (
                 <TvButton
                   aria-label={`Play ${t.quality} ${t.kind}`}
-                  className="rounded-md bg-white/10 p-3 hover:bg-white/20"
+                  className="rounded-md bg-ink-800 p-3 hover:bg-ink-700"
                   onClick={() => navigate(watchPath(movie.id, t.id))}
                 >
                   <PlayIcon size={24} />
@@ -176,12 +176,12 @@ function Downloads({ movie }) {
               )}
               <TvButton
                 aria-label={`Copy ${t.quality} ${t.kind} magnet link`}
-                className="rounded-md bg-white/10 p-3 hover:bg-white/20"
+                className="rounded-md bg-ink-800 p-3 hover:bg-ink-700"
                 onClick={() => copyMagnet(t)}
               >
                 <CopyIcon size={24} />
               </TvButton>
-              <TvLink aria-label={`Download ${t.quality} ${t.kind} .torrent file`} href={mediaUrl(t.file)} className="rounded-md bg-white/10 p-3 hover:bg-white/20">
+              <TvLink aria-label={`Download ${t.quality} ${t.kind} .torrent file`} href={mediaUrl(t.file)} className="rounded-md bg-ink-800 p-3 hover:bg-ink-700">
                 <DownloadIcon size={24} />
               </TvLink>
             </li>

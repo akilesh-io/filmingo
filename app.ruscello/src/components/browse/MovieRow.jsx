@@ -49,7 +49,7 @@ export function MovieRowSkeleton({ title }) {
       <h2 className="px-6 text-xl font-semibold text-white/60 md:px-12">{title}</h2>
       <div className="flex gap-3 overflow-hidden px-6 py-4 md:px-12">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className={`${CARD_WIDTH} aspect-[2/3] shrink-0 animate-pulse rounded-md bg-neutral-800`} />
+          <div key={i} className={`${CARD_WIDTH} aspect-[2/3] shrink-0 animate-pulse rounded-md bg-ink-800`} />
         ))}
       </div>
     </section>

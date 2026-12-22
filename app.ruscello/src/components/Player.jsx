@@ -202,7 +202,7 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
   }, []);
 
   const progress = time.duration ? (time.current / time.duration) * 100 : 0;
-  const controlButton = "rounded-full p-3 text-white hover:bg-white/20";
+  const controlButton = "rounded-full p-3 text-white hover:bg-ink-700";
 
   return (
     <div ref={rootRef} className="fixed inset-0 bg-black" onMouseMove={showControls} style={{ cursor: showingControls ? "auto" : "none" }}>
@@ -235,7 +235,7 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
       {waiting && <Connecting status={status} started={started} />}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-8 text-center">
-          <p className="max-w-xl text-xl text-neutral-200">{error}</p>
+          <p className="max-w-xl text-xl text-danger-soft">{error}</p>
         </div>
       )}
 
@@ -245,10 +245,10 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
       >
         <h1 className="px-24 pt-6 text-2xl font-semibold text-white md:text-3xl">{title}</h1>
         <div className="space-y-3 px-8 pb-8">
-          <div className="flex items-center gap-4 text-sm text-neutral-200">
+          <div className="flex items-center gap-4 text-sm text-white/85">
             <span className="tabular-nums">{formatTime(time.current)}</span>
             <div className="h-1.5 flex-1 rounded bg-white/25" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded bg-primaryLight" style={{ width: `${progress}%` }} />
+              <div className="h-full rounded bg-accent" style={{ width: `${progress}%` }} />
             </div>
             <span className="tabular-nums">{formatTime(time.duration)}</span>
           </div>
@@ -283,11 +283,11 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
 function Connecting({ status, started }) {
   const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1);
   return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-neutral-200">
-      <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-white" />
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/85">
+      <div className="h-12 w-12 animate-spin rounded-full border-4 border-muted/30 border-t-accent" />
       <p className="text-xl">{started ? "Buffering…" : status?.ready ? "Starting…" : "Connecting to peers…"}</p>
       {status && (
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-muted/80">
           {status.peers} {status.peers === 1 ? "peer" : "peers"} · {mb(status.downloadSpeed)} MB/s
           {status.size ? ` · ${mb(status.downloaded)} of ${mb(status.size)} MB` : ""}
         </p>
