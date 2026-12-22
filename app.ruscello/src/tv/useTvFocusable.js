@@ -2,9 +2,11 @@ import { useFocusable } from "@noriginmedia/norigin-spatial-navigation-react";
 
 // useFocusable with TV defaults:
 // - Enter activates the element like a click (or calls `onEnterPress` if given).
-// - The element scrolls into view when it gains focus.
+// - The element scrolls into view when it gains focus (`scrollOptions` for scrollIntoView).
 // Put the returned `ref` on the real element: no wrapper nodes.
-export default function useTvFocusable({ onEnterPress, onFocus, ...options } = {}) {
+const DEFAULT_SCROLL = { block: "nearest", inline: "nearest", behavior: "smooth" };
+
+export default function useTvFocusable({ onEnterPress, onFocus, scrollOptions = DEFAULT_SCROLL, ...options } = {}) {
   const result = useFocusable({
     ...options,
     onEnterPress: (props, details) => {
@@ -12,7 +14,7 @@ export default function useTvFocusable({ onEnterPress, onFocus, ...options } = {
       else result.ref.current?.click();
     },
     onFocus: (layout, props, details) => {
-      layout.node?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+      layout.node?.scrollIntoView(scrollOptions);
       onFocus?.(layout, props, details);
     },
   });
