@@ -2,11 +2,9 @@ import { use } from "react";
 import { getRow } from "@/api/catalog";
 import { FocusContext } from "@/tv/navigation";
 import useTvFocusable from "@/tv/useTvFocusable";
-import MovieCard from "./MovieCard";
+import MovieCard, { CARD_HEIGHT } from "./MovieCard";
 
-const CARD_WIDTH = "w-36 md:w-44 2xl:w-52";
-
-// A titled, horizontally scrolling row of posters. The row is a focus container that
+// A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container that
 // remembers its last focused card, so moving up/down between rows returns to it.
 // Empty rows render nothing (and register no focus container).
 export function MovieRowView(props) {
@@ -28,7 +26,7 @@ function RowContent({ rowKey, title, movies, onSelect }) {
               movie={movie}
               focusKey={`CARD_${rowKey}_${movie.id}`}
               onSelect={onSelect}
-              className={CARD_WIDTH}
+              className={CARD_HEIGHT}
             />
           ))}
         </div>
@@ -49,7 +47,7 @@ export function MovieRowSkeleton({ title }) {
       <h2 className="px-6 text-xl font-semibold text-white/60 md:px-12">{title}</h2>
       <div className="flex gap-3 overflow-hidden px-6 py-4 md:px-12">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className={`${CARD_WIDTH} aspect-[2/3] shrink-0 animate-pulse rounded-md bg-ink-800`} />
+          <div key={i} className={`${CARD_HEIGHT} aspect-video shrink-0 animate-pulse rounded-md bg-ink-800`} />
         ))}
       </div>
     </section>

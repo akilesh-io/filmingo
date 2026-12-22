@@ -19,7 +19,16 @@ function HeroBanner({ movie, onSelect }) {
 
   return (
     <section className="relative flex h-[75vh] min-h-[28rem] items-end">
-      <img src={mediaUrl(movie.backdrop)} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      {/* The sharp still; the backdrop (often blurred) if there's none or it fails. */}
+      <img
+        src={mediaUrl(movie.thumbLarge || movie.backdrop)}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        onError={(e) => {
+          const fallback = mediaUrl(movie.backdrop);
+          if (movie.backdrop && e.currentTarget.src !== fallback) e.currentTarget.src = fallback;
+        }}
+      />
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/50 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink-950 to-transparent" />
 

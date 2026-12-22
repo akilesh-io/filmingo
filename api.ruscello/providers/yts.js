@@ -133,9 +133,30 @@ function summary(m) {
     language: m.language || null,
     poster: imagePath(m.medium_cover_image),
     backdrop: imagePath(m.background_image_original || m.background_image),
-    trailer: m.yt_trailer_code
-      ? { type: "youtube", key: m.yt_trailer_code, url: `https://www.youtube.com/watch?v=${m.yt_trailer_code}` }
-      : null,
+    thumb: imagePath(still(m, "medium")),
+    thumbLarge: imagePath(still(m, "large")),
+    trailer: trailer(m.yt_trailer_code),
+  };
+}
+
+// A sharp landscape still for cards. YTS's background images are pre-blurred (they're its
+// site's page backgrounds); its screenshots aren't, and list results don't name them, but
+// they sit beside the background with fixed names (medium ~350px wide, large ~1280px).
+// Unverified per movie: the frontend falls back to `backdrop`, then `poster`, if one fails.
+function still(m, size) {
+  const bg = m.background_image_original || m.background_image;
+  return bg && /\/background(_original)?\.jpg$/.test(bg) ? bg.replace(/background(_original)?\.jpg$/, `${size}-screenshot1.jpg`) : null;
+}
+
+// A YouTube trailer: `embed` is the player URL (privacy-enhanced domain) the frontend
+// iframes for previews. Only well-formed video ids, since they end up in a URL.
+function trailer(code) {
+  if (!code || !/^[\w-]{6,20}$/.test(code)) return null;
+  return {
+    type: "youtube",
+    key: code,
+    url: `https://www.youtube.com/watch?v=${code}`,
+    embed: `https://www.youtube-nocookie.com/embed/${code}`,
   };
 }
 

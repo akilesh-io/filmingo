@@ -4,7 +4,7 @@ import { XIcon } from "@primer/octicons-react";
 import { getSearchOptions, searchMovies } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import FilterSelect from "@/components/FilterSelect";
-import MovieCard from "@/components/browse/MovieCard";
+import MovieCard, { CARD_HEIGHT } from "@/components/browse/MovieCard";
 import { MovieRowSkeleton } from "@/components/browse/MovieRow";
 import { primaryButton } from "@/components/browse/styles";
 import { FocusContext, setFocus } from "@/tv/navigation";
@@ -174,9 +174,10 @@ function Grid({ focusKey: key, movies, onSelect }) {
   const { ref, focusKey } = useTvFocusable({ focusKey: key, saveLastFocusedChild: true });
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4 py-2 md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+      {/* Wrapping rows of equal-height cards: landscape and poster fallbacks mix cleanly. */}
+      <div ref={ref} className="flex flex-wrap gap-4 py-2">
         {movies.map((movie) => (
-          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} />
+          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} className={CARD_HEIGHT} />
         ))}
       </div>
     </FocusContext.Provider>

@@ -30,7 +30,11 @@
 // provider itself, so unlike data and images they can't be proxied.
 //
 // Summary: { id, title, year, rating, runtime, genres[], summary, certification, language,
-//            poster, backdrop, trailer: { type: "youtube", key, url } | null }
+//            poster (2:3), backdrop (landscape, may be blurred: for page backgrounds),
+//            thumb, thumbLarge (sharp landscape stills for cards, ~350px / ~1280px wide) | null,
+//            trailer: { type: "youtube", key, url, embed } | null }
+// `trailer.embed` is an iframe URL: like embed-player streams, the browser loads it from the
+// provider (the frontend uses it for muted card previews).
 // Details: Summary + { description, language, imdbId, posterLarge, screenshots[],
 //            cast: [{ name, character, photo }],
 //            downloads: [{ id, quality, kind, codec, audioChannels, size, sizeBytes,
