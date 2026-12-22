@@ -1,6 +1,18 @@
 import { useState } from "react";
 import { Link, useLocation, useMatch, useNavigate, useSearchParams } from "react-router";
-import { SearchIcon } from "@primer/octicons-react";
+import {
+  HomeFillIcon,
+  HomeIcon,
+  InboxFillIcon,
+  InboxIcon,
+  PersonFillIcon,
+  PersonIcon,
+  SearchIcon,
+  TelescopeFillIcon,
+  TelescopeIcon,
+  TriangleFillIcon,
+  TriangleIcon,
+} from "@primer/octicons-react";
 import { FocusContext } from "@/tv/navigation";
 import TvTextInput from "@/tv/TvTextInput";
 import useTvFocusable from "@/tv/useTvFocusable";
@@ -8,13 +20,14 @@ import useTvFocusable from "@/tv/useTvFocusable";
 const NAV_FOCUS_KEY = "NAV";
 const NAV_SEARCH_FOCUS_KEY = "NAV_SEARCH";
 
-// The app's sections, in the order they appear in the bar.
+// The app's sections, in the order they appear in the bar. Each is an outline Octicon,
+// shown filled when it's the current section (only icons with a *Fill twin qualify).
 const SECTIONS = [
-  { to: "/", label: "Home" },
-  { to: "/torrents", label: "Torrent streaming" },
-  { to: "/api-streaming", label: "API streaming" },
-  { to: "/search", label: "Advanced search" },
-  { to: "/settings", label: "Settings" },
+  { to: "/", label: "Home", Icon: HomeIcon, FillIcon: HomeFillIcon },
+  { to: "/torrents", label: "Torrent streaming", Icon: InboxIcon, FillIcon: InboxFillIcon },
+  { to: "/api-streaming", label: "API streaming", Icon: TriangleIcon, FillIcon: TriangleFillIcon },
+  { to: "/search", label: "Advanced search", Icon: TelescopeIcon, FillIcon: TelescopeFillIcon },
+  { to: "/settings", label: "Settings", Icon: PersonIcon, FillIcon: PersonFillIcon },
 ];
 
 // Fixed top bar: logo on the left, sections in the centre, quick search on the right.
@@ -56,7 +69,7 @@ export default function NavBar() {
           <Link to="/" tabIndex={-1} className="justify-self-start text-2xl font-extrabold tracking-tight text-white md:text-3xl">
             Filmingo
           </Link>
-          <nav aria-label="Sections" className="flex items-center gap-1 lg:gap-2">
+          <nav aria-label="Sections" className="flex items-center gap-4 lg:gap-8">
             {SECTIONS.map((s) => (
               <NavItem key={s.to} {...s} />
             ))}
@@ -82,21 +95,22 @@ export default function NavBar() {
 
 const isCurrent = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
-function NavItem({ to, label }) {
+// An icon-only section link: the label is its accessible name and tooltip.
+function NavItem({ to, label, Icon, FillIcon }) {
   const { pathname } = useLocation();
   const active = isCurrent(to, pathname);
   const { ref } = useTvFocusable({ focusKey: `NAV_${to}` });
+  const Shown = active ? FillIcon : Icon;
   return (
     <Link
       ref={ref}
       to={to}
+      aria-label={label}
+      title={label}
       aria-current={active ? "page" : undefined}
-      className={`whitespace-nowrap rounded-md px-3 py-2 text-base font-medium transition-colors lg:text-lg ${
-        active ? "font-semibold text-white" : "text-muted hover:text-white"
-      }`}
+      className={`rounded-md p-3 transition-colors ${active ? "text-white" : "text-muted hover:text-white"}`}
     >
-      {label}
-      {active && <span className="mx-auto mt-1 block h-0.5 w-6 rounded bg-accent" aria-hidden="true" />}
+      <Shown size={24} aria-hidden="true" />
     </Link>
   );
 }
