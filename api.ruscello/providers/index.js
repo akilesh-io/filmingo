@@ -1,0 +1,66 @@
+// Content providers: third-party sources behind the /api/v1 API.
+//
+// The frontend only ever sees the normalized shapes below and never talks to a provider.
+// To add a source, write a module exporting an object like the YTS one and register it in
+// PROVIDERS. Declare only the capabilities it has.
+//
+//   {
+//     id: "yts",                    // short, [a-z0-9]; prefixes ids ("yts-8462")
+//     name: "YTS",
+//     mediaHosts: ["yts.pw", ...],  // hosts whose images/files /api/v1 may proxy
+//
+//     catalog?: {                   // browse and search movies
+//       rows(): [{ key, title }]                      // home rows, in order
+//       row(key, page): { title, items: Summary[], page, hasMore } | null
+//       search(query, page): { items: Summary[], total, page, hasMore }
+//       movie(nativeId): Details | null
+//       similar(nativeId): Summary[]
+//     },
+//     downloads?: {                 // files behind Details.downloads[].file
+//       file(nativeId, downloadId): { url, filename, contentType } | null
+//     },
+//   }
+//
+// Planned: `streams?: { streams(details): [{ type: "embed", url, ... }] }` for embed-player
+// sources (e.g. vidy.st, keyed by TMDB id). Embeds are iframes the browser loads from the
+// provider itself, so unlike data and images they can't be proxied.
+//
+// Summary: { id, title, year, rating, runtime, genres[], summary, certification,
+//            poster, backdrop, trailer: { type: "youtube", key, url } | null }
+// Details: Summary + { description, language, imdbId, posterLarge, screenshots[],
+//            cast: [{ name, character, photo }],
+//            downloads: [{ id, quality, kind, codec, audioChannels, size, sizeBytes,
+//                          seeds, peers, uploadedAt, magnet, file }] }
+// Image fields and `file` are /api/v1 paths (relative to the API origin), or null.
+const { allowHosts } = require("../lib/media");
+
+const PROVIDERS = [require("./yts")];
+
+const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
+for (const p of PROVIDERS) allowHosts(p.mediaHosts ?? []);
+
+// The provider whose rows make up the home screen and which answers search.
+// (One catalogue for now; with several, search could fan out and merge.)
+const primaryCatalog = byId.get(process.env.PRIMARY_CATALOG || "yts");
+if (!primaryCatalog?.catalog) throw new Error("PRIMARY_CATALOG must name a provider with a catalog");
+
+const notFound = (message) => Object.assign(new Error(message), { status: 404 });
+
+// "yts-8462" -> { provider, nativeId: "8462" }
+function resolveId(id) {
+  const match = /^([a-z0-9]+)-([\w.-]+)$/.exec(id);
+  const provider = match && byId.get(match[1]);
+  if (!provider) throw notFound("Unknown id");
+  return { provider, nativeId: match[2] };
+}
+
+function describe() {
+  return PROVIDERS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    capabilities: ["catalog", "downloads", "streams"].filter((c) => p[c]),
+    primary: p === primaryCatalog,
+  }));
+}
+
+module.exports = { providers: PROVIDERS, primaryCatalog, resolveId, describe };

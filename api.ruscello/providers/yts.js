@@ -1,0 +1,174 @@
+// YTS (https://yts.pw/api): movie catalogue with torrents.
+//
+// API quirks handled here, so nothing above this file needs to know them:
+// - sort_by=seeds/peers are ignored (results come back in date_added order), so "what's
+//   popular now" is this year's releases by download count.
+// - list_movies omits `movies` when there are no results.
+// - movie_details for an unknown id returns a movie with id 0.
+// - movie_suggestions reports movie_count 0 even when it returns movies.
+// - images and .torrent URLs on yts.pw redirect to img.yts.pw.
+const { cachedJson, UpstreamError } = require("../lib/cachedJson");
+const { imagePath } = require("../lib/media");
+
+// The API's host has moved before (yts.gg -> movies-api.accel.li), so keep it configurable.
+const BASE_URL = (process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2").replace(/\/+$/, "");
+const PAGE_SIZE = 20;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+// Magnet trackers recommended by the YTS API docs.
+const TRACKERS = [
+  "udp://tracker.opentrackr.org:1337/announce",
+  "udp://tracker.torrent.eu.org:451/announce",
+  "udp://tracker.dler.org:6969/announce",
+  "udp://open.stealth.si:80/announce",
+  "udp://open.demonii.com:1337/announce",
+  "https://tracker.moeblog.cn:443/announce",
+  "udp://open.dstud.io:6969/announce",
+  "udp://tracker.srv00.com:6969/announce",
+  "https://tracker.zhuqiy.com:443/announce",
+  "https://tracker.pmman.tech:443/announce",
+];
+
+function api(endpoint, params, ttlMs) {
+  const query = new URLSearchParams(
+    Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== null && v !== "")
+      .sort(([a], [b]) => a.localeCompare(b))
+  ).toString();
+  return cachedJson(`yts:${endpoint}?${query}`, `${BASE_URL}/${endpoint}.json?${query}`, ttlMs, (json) => {
+    if (json?.status !== "ok") throw new UpstreamError(`YTS error: ${json?.status_message || "invalid response"}`);
+    return json.data;
+  });
+}
+
+// --- Home rows: key -> list_movies params -------------------------------------------------
+
+function rowDefinitions() {
+  const year = new Date().getFullYear();
+  const genre = (key, title) => ({ key, title, params: { genre: key, sort_by: "download_count" } });
+  return [
+    { key: "now", title: `Popular in ${year}`, params: { query_term: String(year), sort_by: "download_count" } },
+    { key: "new", title: "Recently added", params: { sort_by: "date_added" } },
+    { key: "lastyear", title: `Biggest of ${year - 1}`, params: { query_term: String(year - 1), sort_by: "download_count" } },
+    { key: "popular", title: "All-time popular", params: { sort_by: "download_count" } },
+    { key: "top", title: "Top rated", params: { minimum_rating: 8, sort_by: "download_count" } },
+    { key: "liked", title: "Fan favourites", params: { sort_by: "like_count" } },
+    genre("action", "Action"),
+    genre("comedy", "Comedy"),
+    genre("sci-fi", "Sci-fi"),
+    genre("thriller", "Thrillers"),
+    genre("horror", "Horror"),
+    genre("animation", "Animation"),
+    genre("romance", "Romance"),
+    genre("documentary", "Documentaries"),
+  ];
+}
+
+// --- Normalization -------------------------------------------------------------------------
+
+function summary(m) {
+  return {
+    id: `yts-${m.id}`,
+    title: m.title,
+    year: m.year,
+    rating: m.rating,
+    runtime: m.runtime || null,
+    genres: m.genres ?? [],
+    summary: m.summary || m.description_full || "",
+    certification: m.mpa_rating || null,
+    poster: imagePath(m.medium_cover_image),
+    backdrop: imagePath(m.background_image_original || m.background_image),
+    trailer: m.yt_trailer_code
+      ? { type: "youtube", key: m.yt_trailer_code, url: `https://www.youtube.com/watch?v=${m.yt_trailer_code}` }
+      : null,
+  };
+}
+
+function magnet(m, t) {
+  const name = `${m.title_long} [${t.quality}] [${t.type}]`;
+  return `magnet:?xt=urn:btih:${t.hash}&dn=${encodeURIComponent(name)}${TRACKERS.map((tr) => `&tr=${encodeURIComponent(tr)}`).join("")}`;
+}
+
+function details(m) {
+  const base = summary(m);
+  return {
+    ...base,
+    description: m.description_full || m.description_intro || base.summary,
+    language: m.language || null,
+    imdbId: m.imdb_code || null,
+    posterLarge: imagePath(m.large_cover_image),
+    screenshots: [1, 2, 3].map((n) => imagePath(m[`large_screenshot_image${n}`])).filter(Boolean),
+    cast: (m.cast ?? []).map((c) => ({ name: c.name, character: c.character_name || null, photo: imagePath(c.url_small_image) })),
+    downloads: (m.torrents ?? []).map((t) => {
+      const id = t.hash.toLowerCase();
+      return {
+        id,
+        quality: t.quality,
+        kind: t.type,
+        codec: t.video_codec,
+        audioChannels: t.audio_channels,
+        size: t.size,
+        sizeBytes: t.size_bytes,
+        seeds: t.seeds,
+        peers: t.peers,
+        uploadedAt: t.date_uploaded_unix ? t.date_uploaded_unix * 1000 : null,
+        magnet: magnet(m, t),
+        file: `/api/v1/movies/${base.id}/downloads/${id}.torrent`,
+      };
+    }),
+  };
+}
+
+async function rawMovie(nativeId) {
+  if (!/^\d{1,9}$/.test(nativeId)) return null;
+  const data = await api("movie_details", { movie_id: nativeId, with_images: true, with_cast: true }, 24 * HOUR);
+  return data.movie?.id ? data.movie : null;
+}
+
+module.exports = {
+  id: "yts",
+  name: "YTS",
+  mediaHosts: ["yts.pw", "img.yts.pw"],
+
+  catalog: {
+    rows: () => rowDefinitions().map(({ key, title }) => ({ key, title })),
+
+    async row(key, page = 1) {
+      const def = rowDefinitions().find((r) => r.key === key);
+      if (!def) return null;
+      const data = await api("list_movies", { ...def.params, limit: PAGE_SIZE, page }, HOUR);
+      const items = (data.movies ?? []).map(summary);
+      return { title: def.title, items, page, hasMore: page * PAGE_SIZE < data.movie_count };
+    },
+
+    async search(query, page = 1) {
+      const data = await api("list_movies", { query_term: query, sort_by: "download_count", limit: 50, page }, 30 * MINUTE);
+      return { items: (data.movies ?? []).map(summary), total: data.movie_count, page, hasMore: page * 50 < data.movie_count };
+    },
+
+    async movie(nativeId) {
+      const m = await rawMovie(nativeId);
+      return m ? details(m) : null;
+    },
+
+    async similar(nativeId) {
+      if (!/^\d{1,9}$/.test(nativeId)) return [];
+      const data = await api("movie_suggestions", { movie_id: nativeId }, 24 * HOUR);
+      return (data.movies ?? []).map(summary);
+    },
+  },
+
+  downloads: {
+    async file(nativeId, downloadId) {
+      const m = await rawMovie(nativeId);
+      const t = m?.torrents?.find((x) => x.hash.toLowerCase() === downloadId);
+      if (!t) return null;
+      return {
+        url: t.url,
+        filename: `${m.title_long} [${t.quality}] [${t.type}].torrent`,
+        contentType: "application/x-bittorrent",
+      };
+    },
+  },
+};
