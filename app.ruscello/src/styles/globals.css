@@ -1,9 +1,24 @@
 @import "tailwindcss";
 
+/* Manrope (SIL OFL, src/assets/fonts/manrope/OFL.txt): one variable font for every weight
+   (200–800). Vite bundles and fingerprints it; swap shows the fallback until it loads. */
+@font-face {
+  font-family: "Manrope";
+  src:
+    url("../assets/fonts/manrope/Manrope-Variable.woff2") format("woff2"),
+    url("../assets/fonts/manrope/Manrope-Variable.woff") format("woff");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Brand tokens, named by role (components use these, never raw colours).
    The look follows classic (pre-Disney) Hotstar: dark navy surfaces, a solid header bar,
    flat solid-blue buttons with uppercase labels, white wordmark and focus, cool grey text. */
 @theme {
+  /* The app's typeface: Tailwind's default font-sans, so every element uses it. */
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
   --color-accent: #1f80e0; /* main action, selection, progress, current section */
   --color-accent-hover: #3a92ea; /* hover on accent surfaces */
   --color-fg: #e1e6f0; /* body text */
@@ -36,8 +51,7 @@
     margin: 0;
     background: var(--color-ink-950);
     color: var(--color-fg);
-    font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans,
-      Droid Sans, Helvetica Neue, sans-serif;
+    font-family: var(--font-sans);
   }
   a {
     color: inherit;
