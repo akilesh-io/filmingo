@@ -7,12 +7,16 @@
 //   {
 //     id: "yts",                    // short, [a-z0-9]; prefixes ids ("yts-8462")
 //     name: "YTS",
+//     source: "torrent",            // "torrent" or "api": which section of the app lists it
 //     mediaHosts: ["yts.pw", ...],  // hosts whose images/files /api/v1 may proxy
 //
-//     catalog?: {                   // browse and search movies
+//     catalog?: {                   // browse and search movies (search queries every catalog)
 //       rows(): [{ key, title }]                      // home rows, in order
 //       row(key, page): { title, items: Summary[], page, hasMore } | null
-//       search(query, page): { items: Summary[], total, page, hasMore }
+//       searchOptions: { genres[], qualities[], languages[], sorts[], minRating: bool, year: bool }
+//       search(filters, page): { items: Summary[], total | null, hasMore }
+//         filters: { query?, genre?, quality?, minRating?, year?, language?, sort? }, values
+//         from searchOptions. `total` is null when the provider had to filter pages itself.
 //       movie(nativeId): Details | null
 //       similar(nativeId): Summary[]
 //     },
@@ -25,7 +29,7 @@
 // sources (e.g. vidy.st, keyed by TMDB id). Embeds are iframes the browser loads from the
 // provider itself, so unlike data and images they can't be proxied.
 //
-// Summary: { id, title, year, rating, runtime, genres[], summary, certification,
+// Summary: { id, title, year, rating, runtime, genres[], summary, certification, language,
 //            poster, backdrop, trailer: { type: "youtube", key, url } | null }
 // Details: Summary + { description, language, imdbId, posterLarge, screenshots[],
 //            cast: [{ name, character, photo }],
@@ -40,7 +44,6 @@ const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
 for (const p of PROVIDERS) allowHosts(p.mediaHosts ?? []);
 
 // The provider whose rows make up the home screen and which answers search.
-// (One catalogue for now; with several, search could fan out and merge.)
 const primaryCatalog = byId.get(process.env.PRIMARY_CATALOG || "yts");
 if (!primaryCatalog?.catalog) throw new Error("PRIMARY_CATALOG must name a provider with a catalog");
 
@@ -58,6 +61,7 @@ function describe() {
   return PROVIDERS.map((p) => ({
     id: p.id,
     name: p.name,
+    source: p.source,
     capabilities: ["catalog", "downloads", "streams"].filter((c) => p[c]),
     primary: p === primaryCatalog,
   }));

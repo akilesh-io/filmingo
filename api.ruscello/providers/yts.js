@@ -7,6 +7,9 @@
 // - movie_details for an unknown id returns a movie with id 0.
 // - movie_suggestions reports movie_count 0 even when it returns movies.
 // - images and .torrent URLs on yts.pw redirect to img.yts.pw.
+// - `language` and `year` parameters are ignored. A year alone works as `query_term`; with
+//   a text query (or for language) we filter each fetched page instead.
+// - sort_by=year/title return junk (year 0, empty titles) first, so they aren't offered.
 const { cachedJson, upstreamError } = require("../lib/cachedJson");
 const { imagePath } = require("../lib/media");
 
@@ -65,6 +68,56 @@ function rowDefinitions() {
   ];
 }
 
+// --- Search -----------------------------------------------------------------------------
+
+const SEARCH_PAGE_SIZE = 50;
+// Filters YTS can't apply (language, year with a text query) are applied here, over this
+// many YTS pages per results page, so rare languages still find matches.
+const FILTER_SCAN_PAGES = 10;
+const SORTS = { latest: "date_added", popular: "download_count", liked: "like_count", rating: "rating", year: "year" };
+
+const searchOptions = {
+  genres: ["Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama", "Family", "Fantasy", "Film-Noir", "History", "Horror", "Music", "Musical", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western"],
+  qualities: ["480p", "720p", "1080p", "1080p.x265", "2160p", "3D"],
+  // Languages YTS has many titles in (ISO 639-1, as in its `language` field).
+  languages: ["en", "hi", "ta", "te", "ml", "kn", "bn", "mr", "ja", "ko", "zh", "fr", "es", "de", "it", "pt", "ru", "tr", "ar", "fa", "pl", "sv", "da", "no", "nl", "th", "id", "tl"],
+  sorts: Object.keys(SORTS),
+  minRating: true,
+  year: true,
+};
+
+async function search({ query, genre, quality, minRating, year, language, sort = "popular" }, page = 1) {
+  const yearAsQuery = year && !query; // the only way YTS narrows by year
+  const params = {
+    query_term: query || (yearAsQuery ? String(year) : undefined),
+    genre: genre?.toLowerCase(),
+    quality,
+    minimum_rating: minRating || undefined,
+    sort_by: SORTS[sort] ?? SORTS.popular,
+    order_by: "desc",
+    limit: SEARCH_PAGE_SIZE,
+  };
+  const fetchPage = (n) => api("list_movies", { ...params, page: n }, 30 * MINUTE);
+
+  if (!language && !year) {
+    const data = await fetchPage(page);
+    return { items: (data.movies ?? []).map(summary), total: data.movie_count, hasMore: page * SEARCH_PAGE_SIZE < data.movie_count };
+  }
+
+  // Filter ourselves over a window of YTS pages. Totals are then unknown.
+  const first = (page - 1) * FILTER_SCAN_PAGES + 1;
+  const head = await fetchPage(first);
+  const lastPage = Math.ceil(head.movie_count / SEARCH_PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, Math.min(FILTER_SCAN_PAGES, lastPage - first + 1) - 1) }, (_, i) => fetchPage(first + 1 + i))
+  );
+  const items = [head, ...rest]
+    .flatMap((d) => d.movies ?? [])
+    .map(summary)
+    .filter((m) => (!language || m.language === language) && (!year || m.year === Number(year))); // a year query also matches titles
+  return { items, total: null, hasMore: first + FILTER_SCAN_PAGES <= lastPage };
+}
+
 // --- Normalization -------------------------------------------------------------------------
 
 function summary(m) {
@@ -77,6 +130,7 @@ function summary(m) {
     genres: m.genres ?? [],
     summary: m.summary || m.description_full || "",
     certification: m.mpa_rating || null,
+    language: m.language || null,
     poster: imagePath(m.medium_cover_image),
     backdrop: imagePath(m.background_image_original || m.background_image),
     trailer: m.yt_trailer_code
@@ -95,7 +149,6 @@ function details(m) {
   return {
     ...base,
     description: m.description_full || m.description_intro || base.summary,
-    language: m.language || null,
     imdbId: m.imdb_code || null,
     posterLarge: imagePath(m.large_cover_image),
     screenshots: [1, 2, 3].map((n) => imagePath(m[`large_screenshot_image${n}`])).filter(Boolean),
@@ -129,6 +182,7 @@ async function rawMovie(nativeId) {
 module.exports = {
   id: "yts",
   name: "YTS",
+  source: "torrent",
   mediaHosts: ["yts.pw", "img.yts.pw"],
 
   catalog: {
@@ -142,10 +196,8 @@ module.exports = {
       return { title: def.title, items, page, hasMore: page * PAGE_SIZE < data.movie_count };
     },
 
-    async search(query, page = 1) {
-      const data = await api("list_movies", { query_term: query, sort_by: "download_count", limit: 50, page }, 30 * MINUTE);
-      return { items: (data.movies ?? []).map(summary), total: data.movie_count, page, hasMore: page * 50 < data.movie_count };
-    },
+    searchOptions,
+    search,
 
     async movie(nativeId) {
       const m = await rawMovie(nativeId);

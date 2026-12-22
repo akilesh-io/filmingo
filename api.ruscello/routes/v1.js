@@ -2,9 +2,14 @@
 // and every image/file URL points back here, so clients never contact a provider.
 //
 //   GET /api/v1                                   API info and providers
-//   GET /api/v1/home                              { hero, rows: [{ id, title }] }
+//   GET /api/v1/home?source=                      { hero, rows: [{ id, title }] }; `source`
+//                                                 ("torrent", "api") limits it to those providers
+//                                                 and leaves out the personal rows
 //   GET /api/v1/rows/:rowId?page=                 { id, title, items, page, hasMore }
-//   GET /api/v1/search?q=&page=                   { query, items, total, page, hasMore }
+//   GET /api/v1/search/options                    filter values, merged from every catalog
+//   GET /api/v1/search?q=&genre=&quality=&rating=&year=&language=&sort=&page=
+//                                                 { items, total | null, page, hasMore }, from
+//                                                 every catalog that supports the filters
 //   GET /api/v1/movies/:id                        Details
 //   GET /api/v1/movies/:id/similar                { items }
 //   GET /api/v1/movies/:id/downloads/:dl.torrent  the .torrent file
@@ -20,6 +25,8 @@
 // Home also lists personal rows (me.continue, me.list, me.because) when they have movies.
 const express = require("express");
 const { describe, primaryCatalog, providers, resolveId } = require("../providers");
+
+const catalogs = providers.filter((p) => p.catalog);
 const { getImage, sendDownload } = require("../lib/media");
 const me = require("../lib/me");
 const torrents = require("../lib/torrentStream");
@@ -105,13 +112,24 @@ router.get("/", (req, res) => {
 });
 
 router.get("/home", async (req, res) => {
-  const mine = (await personalRows()).map((r) => ({ id: `me.${r.key}`, title: r.title }));
-  const rows = primaryCatalog.catalog.rows().map((r) => ({ id: `${primaryCatalog.id}.${r.key}`, title: r.title }));
+  const source = req.query.source;
+  if (source !== undefined && !["torrent", "api"].includes(source)) throw badRequest("source must be torrent or api");
+  // The common home: personal rows, then every catalog's rows, the primary one first.
+  const shown = source
+    ? catalogs.filter((p) => p.source === source)
+    : [primaryCatalog, ...catalogs.filter((p) => p !== primaryCatalog)];
+  const mine = source ? [] : (await personalRows()).map((r) => ({ id: `me.${r.key}`, title: r.title }));
+  const rows = shown.flatMap((p) => p.catalog.rows().map((r) => ({ id: `${p.id}.${r.key}`, title: r.title })));
   // Hero: the first movie with a backdrop from the first row (shares that row's cached request).
-  const first = rows[0] && (await primaryCatalog.catalog.row(rows[0].id.split(".")[1], 1).catch(() => null));
+  const first = rows[0] && (await resolveRowData(rows[0].id).catch(() => null));
   const hero = first?.items.find((m) => m.backdrop && m.summary) ?? first?.items[0] ?? null;
   res.json({ hero, rows: [...mine, ...rows] });
 });
+
+function resolveRowData(rowId, page = 1) {
+  const { provider, key } = resolveRow(rowId);
+  return provider.catalog.row(key, page);
+}
 
 router.get("/rows/:rowId", async (req, res) => {
   if (req.params.rowId.startsWith("me.")) {
@@ -119,17 +137,79 @@ router.get("/rows/:rowId", async (req, res) => {
     // A personal row can empty out (e.g. last movie removed from the list): send it empty.
     return res.json({ id: req.params.rowId, title: row?.title ?? "", items: row?.items ?? [], page: 1, hasMore: false });
   }
-  const { provider, key } = resolveRow(req.params.rowId);
-  const row = await provider.catalog.row(key, pageParam(req.query.page));
+  const row = await resolveRowData(req.params.rowId, pageParam(req.query.page));
   if (!row) throw notFound("Unknown row");
   res.json({ id: req.params.rowId, ...row });
 });
 
+// Filter values offered by any catalog, merged.
+function searchOptions() {
+  const union = (key) => [...new Set(catalogs.flatMap((p) => p.catalog.searchOptions?.[key] ?? []))];
+  return {
+    genres: union("genres").sort(),
+    qualities: union("qualities"),
+    languages: union("languages"),
+    sorts: union("sorts"),
+    minRating: catalogs.some((p) => p.catalog.searchOptions?.minRating),
+    year: catalogs.some((p) => p.catalog.searchOptions?.year),
+  };
+}
+
+router.get("/search/options", (req, res) => {
+  res.json(searchOptions());
+});
+
+// Parse and check search filters against the offered options.
+function searchFilters(q) {
+  const options = searchOptions();
+  const pick = (name, allowed) => {
+    const value = q[name] === undefined || q[name] === "" ? undefined : String(q[name]);
+    if (value !== undefined && !allowed.includes(value)) throw badRequest(`unknown ${name}: ${value}`);
+    return value;
+  };
+  const query = String(q.q ?? "").trim();
+  if (query.length > 100 || /[<>]/.test(query)) throw badRequest("q must be at most 100 characters, without < or >");
+  const minRating = q.rating ? Number(q.rating) : undefined;
+  if (minRating !== undefined && !(Number.isInteger(minRating) && minRating >= 1 && minRating <= 9)) throw badRequest("rating must be 1 to 9");
+  const year = q.year ? Number(q.year) : undefined;
+  if (year !== undefined && !(Number.isInteger(year) && year >= 1900 && year <= new Date().getFullYear() + 1)) throw badRequest("invalid year");
+  return {
+    query: query || undefined,
+    genre: pick("genre", options.genres),
+    quality: pick("quality", options.qualities),
+    language: pick("language", options.languages),
+    sort: pick("sort", options.sorts),
+    minRating,
+    year,
+  };
+}
+
+// Can this catalog apply every filter that's set?
+function supports(provider, filters) {
+  const o = provider.catalog.searchOptions ?? {};
+  return (
+    (!filters.genre || o.genres?.includes(filters.genre)) &&
+    (!filters.quality || o.qualities?.includes(filters.quality)) &&
+    (!filters.language || o.languages?.includes(filters.language)) &&
+    (!filters.sort || o.sorts?.includes(filters.sort)) &&
+    (!filters.minRating || o.minRating) &&
+    (!filters.year || o.year)
+  );
+}
+
+// Search every catalog that supports the filters and merge the results.
 router.get("/search", async (req, res) => {
-  const query = String(req.query.q ?? "").trim();
-  if (!query || query.length > 100) throw badRequest("q must be 1 to 100 characters");
-  const result = await primaryCatalog.catalog.search(query, pageParam(req.query.page));
-  res.json({ query, ...result });
+  const filters = searchFilters(req.query);
+  const page = pageParam(req.query.page);
+  const results = await Promise.all(
+    catalogs.filter((p) => p.catalog.search && supports(p, filters)).map((p) => p.catalog.search(filters, page))
+  );
+  res.json({
+    items: results.flatMap((r) => r.items),
+    total: results.some((r) => r.total == null) ? null : results.reduce((n, r) => n + r.total, 0),
+    page,
+    hasMore: results.some((r) => r.hasMore),
+  });
 });
 
 router.get("/movies/:id", async (req, res) => {
