@@ -95,7 +95,7 @@ export default function NavBar() {
 
 const isCurrent = (to, pathname) => (to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`));
 
-// An icon-only section link: the label is its accessible name and tooltip.
+// An icon-only section link: the label is its accessible name and tooltip, and shows
 function NavItem({ to, label, Icon, FillIcon }) {
   const { pathname } = useLocation();
   const active = isCurrent(to, pathname);
@@ -108,9 +108,15 @@ function NavItem({ to, label, Icon, FillIcon }) {
       aria-label={label}
       title={label}
       aria-current={active ? "page" : undefined}
-      className={`rounded-md p-3 transition-colors ${active ? "text-white" : "text-muted hover:text-white"}`}
+      className={`group relative rounded-md p-3 transition-colors ${active ? "text-white" : "text-muted hover:text-white"}`}
     >
       <Shown size={24} aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded bg-ink-900/90 px-2 py-0.5 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-data-[focused=true]:opacity-100"
+      >
+        {label}
+      </span>
     </Link>
   );
 }
