@@ -36,6 +36,45 @@ export const getMovie = (id) => get(`/movies/${encodeURIComponent(id)}`);
 // { items }
 export const getSimilar = (id) => get(`/movies/${encodeURIComponent(id)}/similar`);
 
+// --- The viewer's own data (My list, progress). Changing it refreshes personal views. ----
+
+// { inList, progress: { downloadId, position, duration } | null }
+export const getMyState = (id) => get(`/me/movies/${encodeURIComponent(id)}`);
+
+// Drop cached personal responses (home's rows, me.* rows, /me), so they're fetched again.
+function invalidatePersonal() {
+  for (const path of cache.keys()) {
+    if (path === "/home" || path.startsWith("/rows/me.") || path.startsWith("/me/")) cache.delete(path);
+  }
+}
+
+async function send(method, path, body) {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    keepalive: true, // progress is also saved while leaving the page
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  invalidatePersonal();
+  return res.json();
+}
+
+export const addToList = (id) => send("PUT", `/me/list/${encodeURIComponent(id)}`);
+export const removeFromList = (id) => send("DELETE", `/me/list/${encodeURIComponent(id)}`);
+// Seconds. Watched past 95% counts as finished (leaves "Continue watching").
+export const saveProgress = (id, { position, duration, downloadId }) =>
+  send("PUT", `/me/progress/${encodeURIComponent(id)}`, { position, duration, downloadId });
+
+// Live torrent progress for the player's buffering screen (never cached).
+export async function getStreamStatus(statusPath) {
+  const res = await fetch(API_URL + statusPath, { cache: "no-store" });
+  return res.ok ? res.json() : null;
+}
+
 // Forget failed requests, so the next render fetches them again.
 export function clearFailedRequests() {
   for (const path of failed) cache.delete(path);

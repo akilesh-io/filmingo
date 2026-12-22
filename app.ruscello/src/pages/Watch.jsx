@@ -1,57 +1,63 @@
-import { Suspense, use, useEffect } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Suspense, use } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import ArrowBack from "@mui/icons-material/ArrowBack";
-import { getMovie } from "@/api/catalog";
+import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import Video from "@/components/video";
+import Player from "@/components/Player";
+import { pickDownload } from "@/lib/playback";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
 
-// Full-screen player for a movie: /watch/:id. Plays the movie's trailer for now, since the
-// catalogue has no streamable sources yet (torrents can't play in the browser).
+// /watch/:id?dl=<downloadId>: stream a movie's torrent. Without `dl` (or if it's unknown)
+// the best version this device can play is picked. Resumes from saved progress.
 export default function Watch() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const goBack = () => (history.state?.idx > 0 ? navigate(-1) : navigate(`/movie/${id}`));
-
-  // Back (when the player hasn't used it to leave fullscreen) returns to where we came from.
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`/movie/${id}`));
+  // Back (unless the player used it to leave full screen) returns to the movie.
   useBackKey(goBack);
 
-  // Space toggles playback; don't let it scroll the page too.
-  useEffect(() => {
-    const preventSpaceScroll = (e) => {
-      if (e.code === "Space" && !(e.target instanceof HTMLInputElement)) e.preventDefault();
-    };
-    window.addEventListener("keydown", preventSpaceScroll);
-    return () => window.removeEventListener("keydown", preventSpaceScroll);
-  }, []);
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-black text-white">
+    <div className="fixed inset-0 bg-black text-white">
+      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]}>
+        <Suspense fallback={<p className="p-12 text-neutral-400">Loading…</p>}>
+          <WatchMovie id={id} downloadId={searchParams.get("dl")} />
+        </Suspense>
+      </ErrorBoundary>
       <TvButton
         focusKey="WATCH_BACK"
         aria-label="Back"
-        className="fixed left-4 top-4 z-50 inline-flex items-center gap-1 rounded-lg bg-neutral-800/80 p-2.5 text-sm font-medium hover:bg-neutral-700"
+        className="fixed left-4 top-5 z-50 inline-flex items-center gap-1 rounded-full bg-black/50 p-3 hover:bg-white/20"
         onClick={goBack}
       >
-        <ArrowBack fontSize="small" /> Back
+        <ArrowBack />
       </TvButton>
-      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]}>
-        <Suspense fallback={<p className="text-neutral-400">Loading…</p>}>
-          <Player id={id} />
-        </Suspense>
-      </ErrorBoundary>
     </div>
   );
 }
 
-function Player({ id }) {
+function WatchMovie({ id, downloadId }) {
   const movie = use(getMovie(id));
-  if (!movie.trailer) return <p className="text-neutral-400">Nothing to play for {movie.title} yet.</p>;
+  const { progress } = use(getMyState(id));
+  const download = movie.downloads.find((d) => d.id === downloadId && d.stream) ?? pickDownload(movie.downloads);
+  if (!download) {
+    return <p className="p-24 text-xl text-neutral-300">There's no version of {movie.title} this device can play.</p>;
+  }
+
+  const save = (position, duration) =>
+    saveProgress(movie.id, { position, duration, downloadId: download.id }).catch(() => {
+      // Losing one progress update is harmless; the next one retries.
+    });
+
   return (
-    <div className="w-full">
-      <h1 className="sr-only">{movie.title} (trailer)</h1>
-      <Video src={movie.trailer.url} autoPlay />
-    </div>
+    <Player
+      key={download.id}
+      src={mediaUrl(download.stream)}
+      statusPath={download.stream.replace(/\/stream$/, "/status")}
+      title={`${movie.title} (${download.quality})`}
+      startAt={progress?.position ?? 0}
+      onProgress={save}
+    />
   );
 }

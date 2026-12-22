@@ -10,7 +10,7 @@ import { getCurrentFocusKey, setFocus } from "@/tv/navigation";
 import useBackKey from "@/tv/useBackKey";
 
 // Where focus was when the user left each view (home rows, or a search), to put it back on
-// return: from a movie, the player, or Back out of search results.
+// return: from a movie, or Back out of search results.
 const lastFocus = new Map(); // query ("" = home) -> focus key
 
 export default function Browse() {

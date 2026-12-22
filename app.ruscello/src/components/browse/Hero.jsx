@@ -1,11 +1,9 @@
-import { useNavigate } from "react-router";
-import PlayArrow from "@mui/icons-material/PlayArrow";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import { mediaUrl } from "@/api/catalog";
 import { FocusContext } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useTvFocusable from "@/tv/useTvFocusable";
-import { primaryButton, secondaryButton } from "./styles";
+import { primaryButton } from "./styles";
 
 export const HERO_FOCUS_KEY = "HERO";
 const TOP_OF_PAGE = { block: "end", inline: "nearest", behavior: "smooth" };
@@ -16,7 +14,6 @@ export default function Hero({ movie, onSelect }) {
 }
 
 function HeroBanner({ movie, onSelect }) {
-  const navigate = useNavigate();
   const { ref, focusKey } = useTvFocusable({ focusKey: HERO_FOCUS_KEY, saveLastFocusedChild: true });
 
   return (
@@ -36,20 +33,10 @@ function HeroBanner({ movie, onSelect }) {
 
         <FocusContext.Provider value={focusKey}>
           <div ref={ref} className="flex gap-3 pt-2">
-            {movie.trailer && (
-              <TvButton
-                focusKey="HERO_TRAILER"
-                scrollOptions={TOP_OF_PAGE}
-                className={primaryButton}
-                onClick={() => navigate(`/watch/${movie.id}`)}
-              >
-                <PlayArrow /> Play trailer
-              </TvButton>
-            )}
             <TvButton
               focusKey="HERO_INFO"
               scrollOptions={TOP_OF_PAGE}
-              className={secondaryButton}
+              className={primaryButton}
               onClick={() => onSelect(movie, "HERO_INFO")}
             >
               <InfoOutlined /> More info

@@ -56,9 +56,8 @@ a {
   transition: transform 120ms ease-out, outline-color 120ms ease-out;
 }
 
-/* Sliders and inputs are wide: a scale-up would shift the layout around them. */
-input[data-focused="true"],
-.MuiSlider-root[data-focused="true"] {
+/* Inputs are wide: a scale-up would shift the layout around them. */
+input[data-focused="true"] {
   transform: none;
 }
 

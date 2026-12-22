@@ -58,6 +58,7 @@ export function initNavigation() {
   });
 
   registerTizenKeys();
+
 }
 
 export { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-navigation-react";

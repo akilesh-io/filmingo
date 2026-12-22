@@ -1,8 +1,11 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
 import Browse from "@/pages/Browse";
 import MovieDetails from "@/pages/MovieDetails";
-import Watch from "@/pages/Watch";
+
+// The player (and Shaka) loads only when something is played.
+const Watch = lazy(() => import("@/pages/Watch"));
 
 export default function App() {
   return (
@@ -10,7 +13,14 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Browse />} />
         <Route path="/movie/:id" element={<MovieDetails />} />
-        <Route path="/watch/:id" element={<Watch />} />
+        <Route
+          path="/watch/:id"
+          element={
+            <Suspense fallback={<div className="fixed inset-0 bg-black" />}>
+              <Watch />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Toaster theme="dark" />

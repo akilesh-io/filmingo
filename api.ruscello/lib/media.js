@@ -147,4 +147,4 @@ async function pruneImageCache() {
   return removed;
 }
 
-module.exports = { allowHosts, imagePath, getImage, sendDownload, pruneImageCache };
+module.exports = { CACHE_DIR, allowHosts, imagePath, getImage, sendDownload, pruneImageCache };

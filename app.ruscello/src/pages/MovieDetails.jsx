@@ -1,14 +1,17 @@
-import { Suspense, use, useEffect } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
+import Add from "@mui/icons-material/Add";
 import ArrowBack from "@mui/icons-material/ArrowBack";
+import Check from "@mui/icons-material/Check";
+import PlayArrow from "@mui/icons-material/PlayArrow";
 import ContentCopy from "@mui/icons-material/ContentCopy";
 import Download from "@mui/icons-material/Download";
-import PlayArrow from "@mui/icons-material/PlayArrow";
-import { getMovie, getSimilar, mediaUrl } from "@/api/catalog";
+import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
 import { primaryButton, secondaryButton } from "@/components/browse/styles";
+import { canPlay, formatTime, pickDownload, watchPath } from "@/lib/playback";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -43,6 +46,7 @@ export default function MovieDetails() {
 function Details({ id, onBack }) {
   const navigate = useNavigate();
   const movie = use(getMovie(id));
+  const mine = use(getMyState(id));
   const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true });
   const hours = Math.floor(movie.runtime / 60);
 
@@ -67,16 +71,8 @@ function Details({ id, onBack }) {
 
             <FocusContext.Provider value={focusKey}>
               <div ref={ref} className="flex flex-wrap gap-3">
-                {movie.trailer && (
-                  <TvButton
-                    focusKey="DETAILS_TRAILER"
-                    scrollOptions={TOP_OF_PAGE}
-                    className={primaryButton}
-                    onClick={() => navigate(`/watch/${movie.id}`)}
-                  >
-                    <PlayArrow /> Play trailer
-                  </TvButton>
-                )}
+                <PlayButton movie={movie} progress={mine.progress} />
+                <ListButton movieId={movie.id} inList={mine.inList} />
                 <TvButton focusKey="DETAILS_BACK" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={onBack}>
                   <ArrowBack /> Back
                 </TvButton>
@@ -105,7 +101,46 @@ function Details({ id, onBack }) {
   );
 }
 
+// Play (or Resume) the best version this device can play.
+function PlayButton({ movie, progress }) {
+  const navigate = useNavigate();
+  const resumeDownload = progress && movie.downloads.find((d) => d.id === progress.downloadId && canPlay(d));
+  const download = resumeDownload ?? pickDownload(movie.downloads);
+  if (!download) return null;
+  return (
+    <TvButton
+      focusKey="DETAILS_PLAY"
+      scrollOptions={TOP_OF_PAGE}
+      className={primaryButton}
+      onClick={() => navigate(watchPath(movie.id, download.id))}
+    >
+      <PlayArrow /> {progress ? `Resume from ${formatTime(progress.position)}` : `Play ${download.quality}`}
+    </TvButton>
+  );
+}
+
+function ListButton({ movieId, inList: initial }) {
+  // Shown at once; the server's answer (and refreshed home rows) follow.
+  const [inList, setInList] = useState(initial);
+  const toggle = async () => {
+    setInList(!inList);
+    try {
+      await (inList ? removeFromList(movieId) : addToList(movieId));
+      toast.success(inList ? "Removed from My list" : "Added to My list");
+    } catch (err) {
+      setInList(inList);
+      toast.error(`Couldn't update My list: ${err.message}`);
+    }
+  };
+  return (
+    <TvButton focusKey="DETAILS_LIST" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={toggle}>
+      {inList ? <Check /> : <Add />} My list
+    </TvButton>
+  );
+}
+
 function Downloads({ movie }) {
+  const navigate = useNavigate();
   const { ref, focusKey } = useTvFocusable({ focusKey: "DETAILS_TORRENTS", saveLastFocusedChild: true });
 
   const copyMagnet = async (download) => {
@@ -135,6 +170,15 @@ function Downloads({ movie }) {
                   <span className="text-green-400">▲ {t.seeds}</span> <span className="text-neutral-400">▼ {t.peers}</span>
                 </p>
               </div>
+              {canPlay(t) && (
+                <TvButton
+                  aria-label={`Play ${t.quality} ${t.kind}`}
+                  className="rounded-md bg-white/10 p-3 hover:bg-white/20"
+                  onClick={() => navigate(watchPath(movie.id, t.id))}
+                >
+                  <PlayArrow />
+                </TvButton>
+              )}
               <TvButton
                 aria-label={`Copy ${t.quality} ${t.kind} magnet link`}
                 className="rounded-md bg-white/10 p-3 hover:bg-white/20"

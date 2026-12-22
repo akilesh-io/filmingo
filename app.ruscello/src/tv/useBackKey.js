@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from "react";
 import { getRemoteAction, isEditable } from "./remoteKeys";
 
 // Call `onBack` when the remote's Back key (or Esc) is pressed outside a text field.
-// Skips events a more specific handler already consumed (e.g. the player leaving fullscreen).
+// Skips events a more specific handler already consumed (e.g. a text field that stops editing).
 export default function useBackKey(onBack) {
   const handle = useEffectEvent((e) => {
     if (e.defaultPrevented || isEditable(e.target) || getRemoteAction(e) !== "back") return;

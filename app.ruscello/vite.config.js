@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
+  build: { chunkSizeWarningLimit: 1000 }, // Shaka Player (~900 kB) is its own lazily loaded chunk (the watch page), not in the main bundle.
   server: { port: 3000 },
   preview: { port: 3000 },
 });
