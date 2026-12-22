@@ -27,11 +27,20 @@ function get(path) {
 }
 
 // { hero: Movie | null, rows: [{ id, title }] }: the server decides what home shows.
-export const getHome = () => get("/home");
+// `source` ("torrent", "api") limits it to that kind of provider, without personal rows.
+export const getHome = (source) => get(source ? `/home?source=${source}` : "/home");
 // { id, title, items, page, hasMore }
 export const getRow = (rowId, page = 1) => get(`/rows/${encodeURIComponent(rowId)}?page=${page}`);
-// { query, items, total, page, hasMore }
-export const search = (query, page = 1) => get(`/search?${new URLSearchParams({ q: query, page })}`);
+// Filter values for advanced search, merged from every source:
+// { genres[], qualities[], languages[], sorts[], minRating, year }
+export const getSearchOptions = () => get("/search/options");
+// Search every source. `filters`: { q, genre, quality, rating, year, language, sort } (empty
+// values are left out). { items, total | null, page, hasMore }; total is null when unknown.
+export function searchMovies(filters, page = 1) {
+  const params = new URLSearchParams(Object.entries({ ...filters, page }).filter(([, v]) => v !== "" && v != null));
+  params.sort();
+  return get(`/search?${params}`);
+}
 export const getMovie = (id) => get(`/movies/${encodeURIComponent(id)}`);
 // { items }
 export const getSimilar = (id) => get(`/movies/${encodeURIComponent(id)}/similar`);
@@ -44,7 +53,7 @@ export const getMyState = (id) => get(`/me/movies/${encodeURIComponent(id)}`);
 // Drop cached personal responses (home's rows, me.* rows, /me), so they're fetched again.
 function invalidatePersonal() {
   for (const path of cache.keys()) {
-    if (path === "/home" || path.startsWith("/rows/me.") || path.startsWith("/me/")) cache.delete(path);
+    if (path.startsWith("/home") || path.startsWith("/rows/me.") || path.startsWith("/me/")) cache.delete(path);
   }
 }
 
