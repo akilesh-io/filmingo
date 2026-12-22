@@ -84,6 +84,20 @@ export async function getStreamStatus(statusPath) {
   return res.ok ? res.json() : null;
 }
 
+// Subtitle files in a download's torrent: { items: [{ id, label, language, file }] }, and one
+// file's WebVTT text. Plain fetches: the player loads them in effects, not with use().
+export async function getSubtitles(subtitlesPath) {
+  const res = await fetch(API_URL + subtitlesPath);
+  if (!res.ok) throw new Error(`Couldn't list subtitles (${res.status})`);
+  return res.json();
+}
+
+export async function getSubtitleText(filePath) {
+  const res = await fetch(API_URL + filePath);
+  if (!res.ok) throw new Error(`Couldn't load the subtitles (${res.status})`);
+  return res.text();
+}
+
 // Forget failed requests, so the next render fetches them again.
 export function clearFailedRequests() {
   for (const path of failed) cache.delete(path);

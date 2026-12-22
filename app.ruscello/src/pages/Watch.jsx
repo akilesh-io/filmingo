@@ -4,14 +4,15 @@ import { ArrowLeftIcon, ScreenFullIcon } from "@primer/octicons-react";
 import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import EmbedPlayer from "@/components/EmbedPlayer";
-import Player from "@/components/Player";
-import { pickDownload, streamProgressId } from "@/lib/playback";
+import Player from "@/components/player/Player";
+import { canPlay, pickDownload, streamProgressId } from "@/lib/playback";
 import { setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
 
-// /watch/:id?dl=<downloadId>: stream a movie's torrent. Without `dl` (or if it's unknown)
-// the best version this device can play is picked.
+// /watch/:id?dl=<downloadId>[&t=<seconds>]: stream a movie's torrent. Without `dl` (or if
+// it's unknown) the best version this device can play is picked. `t` starts at that time
+// (switching version in the player keeps the position this way).
 // /watch/:id?stream=<playerId>: play it online in that embed player (API streaming).
 // Both resume from saved progress.
 export default function Watch() {
@@ -39,7 +40,7 @@ export default function Watch() {
     <div className="fixed inset-0 bg-black text-white">
       <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
         <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
-          <WatchMovie id={id} downloadId={searchParams.get("dl")} />
+          <WatchMovie id={id} downloadId={searchParams.get("dl")} at={searchParams.get("t")} />
         </Suspense>
       </ErrorBoundary>
       <TvButton
@@ -114,7 +115,8 @@ function WatchOnline({ id, streamId, onBack }) {
   );
 }
 
-function WatchMovie({ id, downloadId }) {
+function WatchMovie({ id, downloadId, at }) {
+  const navigate = useNavigate();
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
   const download = movie.downloads.find((d) => d.id === downloadId && d.stream) ?? pickDownload(movie.downloads);
@@ -127,14 +129,24 @@ function WatchMovie({ id, downloadId }) {
       // Losing one progress update is harmless; the next one retries.
     });
 
+  const startAt = at !== null && Number.isFinite(Number(at)) ? Number(at) : (progress?.position ?? 0);
+  const versions = {
+    items: movie.downloads.filter(canPlay).map((d) => ({ id: d.id, label: `${d.quality} ${d.kind}` })),
+    current: download.id,
+    // Replace, not push: Back still leaves the player.
+    onSelect: (dl, position) => navigate(`/watch/${movie.id}?dl=${dl}&t=${Math.floor(position)}`, { replace: true }),
+  };
+
   return (
     <Player
       key={download.id}
       src={mediaUrl(download.stream)}
       statusPath={download.stream.replace(/\/stream$/, "/status")}
+      subtitlesPath={download.stream.replace(/\/stream$/, "/subtitles")}
       title={`${movie.title} (${download.quality})`}
-      startAt={progress?.position ?? 0}
+      startAt={startAt}
       onProgress={save}
+      versions={versions}
     />
   );
 }

@@ -17,6 +17,9 @@
 //   GET /api/v1/movies/:id/downloads/:dl.torrent  the .torrent file
 //   GET /api/v1/movies/:id/downloads/:dl/stream   the video, streamed from the torrent (Range)
 //   GET /api/v1/movies/:id/downloads/:dl/status   { ready, peers, downloadSpeed, downloaded, size }
+//   GET /api/v1/movies/:id/downloads/:dl/subtitles  { items: [{ id, label, language, file }] }:
+//                                                 subtitle files in the torrent
+//   GET /api/v1/movies/:id/downloads/:dl/subtitles/:n.vtt  one of them, as WebVTT
 //   GET /api/v1/images/:key                       a provider image (cached)
 //
 // The viewer's own data (single user, no accounts; never cached):
@@ -215,8 +218,11 @@ router.get("/search", async (req, res) => {
   const results = await Promise.all(
     catalogs.filter((p) => p.catalog.search && supports(p, filters)).map((p) => p.catalog.search(filters, page))
   );
+  // A provider's list can shift between the pages it fetches (new movies arrive), so the same
+  // movie may come back twice: keep the first.
+  const seen = new Set();
   res.json({
-    items: results.flatMap((r) => r.items),
+    items: results.flatMap((r) => r.items).filter((m) => !seen.has(m.id) && seen.add(m.id)),
     total: results.some((r) => r.total == null) ? null : results.reduce((n, r) => n + r.total, 0),
     page,
     hasMore: results.some((r) => r.hasMore),
@@ -248,6 +254,26 @@ router.get("/movies/:id/downloads/:dl/stream", async (req, res) => {
 router.get("/movies/:id/downloads/:dl/status", async (req, res) => {
   const { infoHash } = await findDownload(req.params.id, req.params.dl);
   res.set("Cache-Control", "no-store").json(torrents.status(infoHash) ?? { ready: false, peers: 0, downloadSpeed: 0, downloaded: 0, size: null });
+});
+
+router.get("/movies/:id/downloads/:dl/subtitles", async (req, res) => {
+  const { movie, download, infoHash } = await findDownload(req.params.id, req.params.dl);
+  const items = await torrents.subtitles(infoHash, download.magnet);
+  res.json({
+    items: items.map((s) => ({
+      id: String(s.index),
+      label: s.label,
+      language: s.language,
+      file: `/api/v1/movies/${movie.id}/downloads/${download.id}/subtitles/${s.index}.vtt`,
+    })),
+  });
+});
+
+router.get("/movies/:id/downloads/:dl/subtitles/:file", async (req, res) => {
+  const match = /^(\d{1,4})\.vtt$/.exec(req.params.file);
+  if (!match) throw notFound("Subtitle not found");
+  const { download, infoHash } = await findDownload(req.params.id, req.params.dl);
+  await torrents.serveSubtitle(res, { infoHash, magnet: download.magnet, index: Number(match[1]) });
 });
 
 // --- The viewer's own data ---------------------------------------------------------------

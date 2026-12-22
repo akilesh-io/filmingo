@@ -1,50 +1,81 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
-import { PauseIcon, PlayIcon, RedoIcon, ScreenFullIcon, ScreenNormalIcon, UndoIcon } from "@primer/octicons-react";
+import { GearIcon, MuteIcon, PauseIcon, PlayIcon, RedoIcon, ScreenFullIcon, ScreenNormalIcon, SunIcon, UndoIcon, UnmuteIcon } from "@primer/octicons-react";
 import { getStreamStatus } from "@/api/catalog";
 import { formatTime } from "@/lib/playback";
+import { setSetting, useSetting } from "@/lib/settings";
+import { cuesAt } from "@/lib/subtitles";
 import { FocusContext, pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
 import { getRemoteAction, isEditable } from "@/tv/remoteKeys";
 import TvButton from "@/tv/TvButton";
 import useTvFocusable from "@/tv/useTvFocusable";
+import SeekBar from "./SeekBar";
+import SettingsPanel from "./SettingsPanel";
+import useAudioDelay from "./useAudioDelay";
+import useGestures from "./useGestures";
+import useSubtitles from "./useSubtitles";
 
 export const PLAY_FOCUS_KEY = "PLAYER_PLAY";
+const SETTINGS_FOCUS_KEY = "PLAYER_SETTINGS_BUTTON";
 const CONTROLS_IDLE_MS = 3000; // hide the controls after this long without input, while playing
 const SKIP_SECONDS = 10;
 const SAVE_EVERY_MS = 15_000;
 const STATUS_EVERY_MS = 2000;
+const SUBTITLE_SIZES = { small: "text-xl md:text-2xl", medium: "text-2xl md:text-4xl", large: "text-3xl md:text-5xl" };
 
 shaka.polyfill.installAll();
 const SUPPORTED = shaka.Player.isBrowserSupported();
 
-// Full-screen video player on Shaka Player, with TV-remote controls.
+const languageName = (code) => {
+  try {
+    return (code && new Intl.DisplayNames(undefined, { type: "language" }).of(code)) || code || "Unknown";
+  } catch {
+    return code || "Unknown";
+  }
+};
+
+// Full-screen video player on Shaka Player. TV remote first, then touch and mouse.
 //
 // - `src`: a media URL (here a torrent stream: progressive MP4 with Range support).
 // - `statusPath`: torrent status endpoint, shown while connecting or buffering.
+// - `subtitlesPath`: lists the subtitle files that came with it (see useSubtitles).
 // - `startAt`: seconds to resume from. `onProgress(position, duration)` is called every
 //   SAVE_EVERY_MS while playing, on pause, on end and on unmount.
+// - `versions`: { items: [{ id, label }], current, onSelect(id, position) }, other versions
+//   to switch to from the current position.
 //
-// Remote: Enter/OK presses the focused control; Space and media keys control playback.
-// With the controls hidden, left/right skip and any other key shows the controls.
-export default function Player({ src, mimeType = "video/mp4", statusPath, title, startAt = 0, onProgress }) {
+// Remote: Enter/OK presses the focused control; Space and media keys control playback; the
+// timeline takes left/right to seek. With the controls hidden, left/right skip and any other
+// key shows the controls. Settings (subtitles, timing, audio, version) is a side panel.
+// Touch and trackpad: see useGestures.
+export default function Player({ src, mimeType = "video/mp4", statusPath, subtitlesPath, title, startAt = 0, onProgress, versions }) {
   const videoRef = useRef(null);
   const rootRef = useRef(null);
+  const shakaRef = useRef(null);
   const lastActivity = useRef(0);
   const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState({ current: startAt, duration: 0 });
+  const [time, setTime] = useState({ current: startAt, duration: 0, buffered: 0 });
   const [started, setStarted] = useState(false); // first frame ready
   const [buffering, setBuffering] = useState(false);
   const [playbackError, setError] = useState(null);
   const error = SUPPORTED ? playbackError : "This browser can't run the video player.";
   const [controlsVisible, setControlsVisible] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [brightness, setBrightness] = useState(1);
+  const [audioTracks, setAudioTracks] = useState([]);
+  const [subtitleDelay, setSubtitleDelay] = useState(0);
+  const [audioDelay, setAudioDelay] = useState(0);
+  const subtitleSize = useSetting("subtitleSize");
+  const subtitles = useSubtitles(subtitlesPath);
+  useAudioDelay(videoRef, audioDelay);
   const { ref, focusKey } = useTvFocusable({
     focusKey: "PLAYER_CONTROLS",
     saveLastFocusedChild: true,
     preferredChildFocusKey: PLAY_FOCUS_KEY,
   });
 
-  const showingControls = controlsVisible || !playing || Boolean(error);
+  const showingControls = controlsVisible || !playing || Boolean(error) || panelOpen;
   const video = () => videoRef.current;
 
   const report = () => {
@@ -58,22 +89,45 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     const v = videoRef.current;
     if (!SUPPORTED) return;
     const player = new shaka.Player();
+    shakaRef.current = player;
     let cancelled = false;
     const fail = (err) => {
       if (cancelled || err?.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
       setError(describeError(err, v));
     };
+    // Audio tracks (several only in multi-language files): switching keeps the position.
+    const readTracks = () => {
+      if (cancelled) return;
+      const seen = new Map();
+      for (const t of player.getAudioTracks()) {
+        const label = t.label || languageName(t.language);
+        const id = `${t.language}|${t.label ?? ""}|${t.channelsCount ?? ""}`;
+        if (!seen.has(id)) seen.set(id, { id, label: t.channelsCount > 2 ? `${label} ${t.channelsCount}ch` : label, active: t.active, track: t });
+        else if (t.active) seen.get(id).active = true;
+      }
+      setAudioTracks([...seen.values()]);
+    };
     player.addEventListener("error", (e) => fail(e.detail));
+    for (const name of ["trackschanged", "variantchanged", "adaptation", "audiotrackschanged"]) player.addEventListener(name, readTracks);
     (async () => {
       await player.attach(v);
       await player.load(src, startAt > 0 ? startAt : null, mimeType);
+      readTracks();
       if (!cancelled) await v.play().catch(() => {}); // autoplay may be refused: Play still works
     })().catch(fail);
     return () => {
       cancelled = true;
+      shakaRef.current = null;
       player.destroy();
     };
   }, [src, mimeType, startAt]);
+
+  const selectAudioTrack = (id) => {
+    const entry = audioTracks.find((t) => t.id === id);
+    if (!entry || !shakaRef.current) return;
+    shakaRef.current.selectAudioTrack(entry.track);
+    setAudioTracks((list) => list.map((t) => ({ ...t, active: t.id === id })));
+  };
 
   // Save progress periodically while playing, and when leaving.
   useEffect(() => {
@@ -107,11 +161,13 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     if (v.paused) v.play().catch(() => {});
     else v.pause();
   };
-  const skipBy = (delta) => {
+  const seekTo = (seconds) => {
     const v = video();
     if (!v || !Number.isFinite(v.duration)) return;
-    v.currentTime = Math.min(Math.max(0, v.currentTime + delta), v.duration - 1);
+    v.currentTime = Math.min(Math.max(0, seconds), v.duration - 1);
+    setTime((t) => ({ ...t, current: v.currentTime }));
   };
+  const skipBy = (delta) => seekTo((video()?.currentTime ?? 0) + delta);
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else rootRef.current?.requestFullscreen?.().catch(() => {});
@@ -120,6 +176,23 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     lastActivity.current = Date.now();
     setControlsVisible(true);
   };
+  const closePanel = () => {
+    setPanelOpen(false);
+    setFocus(SETTINGS_FOCUS_KEY);
+  };
+
+  const gestures = useGestures({
+    getVideo: video,
+    brightness,
+    setBrightness,
+    onSeek: seekTo,
+    onSkip: (dir) => skipBy(dir * SKIP_SECONDS),
+    onTap: () => {
+      if (showingControls && playing && !panelOpen) setControlsVisible(false);
+      else showControls();
+    },
+    onActivity: showControls,
+  });
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -131,9 +204,9 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     setFocus(PLAY_FOCUS_KEY);
   }, []);
 
-  // Auto-hide the controls while playing.
+  // Auto-hide the controls while playing (not while the settings are open).
   useEffect(() => {
-    if (!controlsVisible || !playing) return;
+    if (!controlsVisible || !playing || panelOpen) return;
     lastActivity.current = Date.now();
     let timer;
     const check = () => {
@@ -143,7 +216,7 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     };
     timer = setTimeout(check, CONTROLS_IDLE_MS);
     return () => clearTimeout(timer);
-  }, [controlsVisible, playing]);
+  }, [controlsVisible, playing, panelOpen]);
 
   // Hidden controls: nothing to navigate, so pause spatial navigation and let the arrows skip.
   useEffect(() => {
@@ -156,6 +229,8 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     if (isEditable(e.target)) return;
     const controlsWereHidden = !showingControls;
     showControls();
+    // The settings panel handles its own keys (Back closes it).
+    if (panelOpen) return;
     const v = video();
 
     switch (e.code === "Space" ? "playPause" : getRemoteAction(e)) {
@@ -201,15 +276,40 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
     return () => window.removeEventListener("keydown", listener, true);
   }, []);
 
-  const progress = time.duration ? (time.current / time.duration) * 100 : 0;
+  // Mouse: click toggles play, double-click full screen (touch taps go through useGestures).
+  const onClick = (e) => {
+    if (e.nativeEvent.pointerType === "touch" || e.target.closest("button, a, input, [role=slider], [role=dialog]")) return;
+    togglePlay();
+    showControls();
+  };
+
+  const updateTime = (v) => {
+    let buffered = 0;
+    for (let i = 0; i < v.buffered.length; i++) {
+      if (v.buffered.start(i) <= v.currentTime + 1 && v.buffered.end(i) >= v.currentTime) buffered = v.buffered.end(i);
+    }
+    setTime({ current: v.currentTime, duration: v.duration || 0, buffered });
+  };
+
   const controlButton = "rounded-full p-3 text-white hover:bg-ink-700";
 
   return (
-    <div ref={rootRef} className="fixed inset-0 bg-black" onMouseMove={showControls} style={{ cursor: showingControls ? "auto" : "none" }}>
+    <div
+      ref={rootRef}
+      className="fixed inset-0 touch-none select-none bg-black"
+      onMouseMove={showControls}
+      onClick={onClick}
+      onDoubleClick={(e) => e.nativeEvent.pointerType !== "touch" && !e.target.closest("button, [role=slider], [role=dialog]") && toggleFullscreen()}
+      {...gestures.handlers}
+      style={{ cursor: showingControls ? "auto" : "none" }}
+    >
       <video
         ref={videoRef}
         className="h-full w-full"
-        onClick={togglePlay}
+        // CORS, so Web Audio can delay the sound (the API allows any origin).
+        crossOrigin="anonymous"
+        playsInline
+        style={brightness === 1 ? undefined : { filter: `brightness(${brightness})` }}
         onPlay={() => setPlaying(true)}
         onPause={() => {
           setPlaying(false);
@@ -225,14 +325,14 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
           setStarted(true);
           setBuffering(false);
         }}
-        onTimeUpdate={(e) => setTime({ current: e.currentTarget.currentTime, duration: e.currentTarget.duration || 0 })}
-        onDurationChange={(e) => {
-          const duration = e.currentTarget.duration || 0; // read now: the event is gone in the updater
-          setTime((t) => ({ ...t, duration }));
-        }}
+        onTimeUpdate={(e) => updateTime(e.currentTarget)}
+        onProgress={(e) => updateTime(e.currentTarget)}
+        onDurationChange={(e) => updateTime(e.currentTarget)}
       />
 
+      <SubtitleOverlay videoRef={videoRef} cues={subtitles.cues} delay={subtitleDelay} size={SUBTITLE_SIZES[subtitleSize] ?? SUBTITLE_SIZES.medium} raised={showingControls} />
       {waiting && <Connecting status={status} started={started} />}
+      {gestures.indicator && <GestureIndicator indicator={gestures.indicator} />}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-8 text-center">
           <p className="max-w-xl text-xl text-danger-soft">{error}</p>
@@ -244,16 +344,10 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
         style={{ opacity: showingControls ? 1 : 0, visibility: showingControls ? "visible" : "hidden" }}
       >
         <h1 className="px-24 pt-6 text-2xl font-semibold text-white md:text-3xl">{title}</h1>
-        <div className="space-y-3 px-8 pb-8">
-          <div className="flex items-center gap-4 text-sm text-white/85">
-            <span className="tabular-nums">{formatTime(time.current)}</span>
-            <div className="h-1.5 flex-1 rounded bg-white/25" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded bg-accent" style={{ width: `${progress}%` }} />
-            </div>
-            <span className="tabular-nums">{formatTime(time.duration)}</span>
-          </div>
+        <div className="space-y-3 px-4 pb-6 md:px-8 md:pb-8">
+          <SeekBar current={time.current} duration={time.duration} buffered={time.buffered} step={SKIP_SECONDS} onSeek={seekTo} onActivity={showControls} />
           <FocusContext.Provider value={focusKey}>
-            <div ref={ref} className="flex items-center justify-center gap-6">
+            <div ref={ref} className="flex items-center justify-center gap-2 md:gap-6">
               <TvButton focusKey="PLAYER_REWIND" aria-label={`Back ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(-SKIP_SECONDS)}>
                 <UndoIcon size={32} />
               </TvButton>
@@ -262,6 +356,9 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
               </TvButton>
               <TvButton focusKey="PLAYER_FORWARD" aria-label={`Forward ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(SKIP_SECONDS)}>
                 <RedoIcon size={32} />
+              </TvButton>
+              <TvButton focusKey={SETTINGS_FOCUS_KEY} aria-label="Settings: subtitles, audio, version" className={controlButton} onClick={() => setPanelOpen(true)}>
+                <GearIcon size={32} />
               </TvButton>
               <TvButton
                 focusKey="PLAYER_FULLSCREEN"
@@ -273,8 +370,91 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, title,
               </TvButton>
             </div>
           </FocusContext.Provider>
+          {subtitles.error && <p className="text-center text-sm text-danger-soft">{subtitles.error}</p>}
         </div>
       </div>
+
+      {panelOpen && (
+        <SettingsPanel
+          subtitles={{
+            tracks: subtitles.tracks,
+            selected: subtitles.selected,
+            loading: subtitles.loading,
+            onSelect: subtitles.select,
+            onLoadFile: subtitles.loadFile,
+            delay: subtitleDelay,
+            onDelay: setSubtitleDelay,
+            size: subtitleSize,
+            onSize: (size) => setSetting("subtitleSize", size),
+          }}
+          audio={{ tracks: audioTracks, onSelect: selectAudioTrack, delay: audioDelay, onDelay: setAudioDelay }}
+          versions={{
+            items: versions?.items ?? [],
+            current: versions?.current,
+            onSelect: (id) => id !== versions?.current && versions?.onSelect(id, video()?.currentTime ?? 0),
+          }}
+          onClose={closePanel}
+        />
+      )}
+    </div>
+  );
+}
+
+// The subtitle lines showing now, drawn over the video. Follows the video's clock every
+// frame while playing (timeupdate is too coarse); `delay` > 0 shows them later.
+function SubtitleOverlay({ videoRef, cues, delay, size, raised }) {
+  const [lines, setLines] = useState([]);
+  useEffect(() => {
+    if (cues.length === 0) return;
+    let frame;
+    let last = "";
+    const tick = () => {
+      const v = videoRef.current;
+      const now = v ? cuesAt(cues, v.currentTime - delay) : [];
+      const key = now.join("\n");
+      if (key !== last) {
+        last = key;
+        setLines(now);
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [videoRef, cues, delay]);
+
+  if (cues.length === 0 || lines.length === 0) return null;
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-1 px-8 text-center transition-[bottom] ${raised ? "bottom-48" : "bottom-12"}`}>
+      {lines.map((text, i) => (
+        <p
+          key={i}
+          className={`max-w-5xl whitespace-pre-line rounded bg-black/60 px-3 py-1 font-semibold leading-snug text-white ${size}`}
+          style={{ textShadow: "0 2px 4px rgb(0 0 0 / 0.9)" }}
+        >
+          {text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// What a swipe or scroll is doing: volume, brightness, or the seek target.
+function GestureIndicator({ indicator }) {
+  const { kind } = indicator;
+  const pct = Math.round((indicator.value ?? 0) * 100);
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/3 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-black/70 px-6 py-4 text-2xl font-semibold text-white tabular-nums">
+      {kind === "seek" ? (
+        <>
+          <span>{`${indicator.delta < 0 ? "−" : "+"}${formatTime(Math.abs(indicator.delta))}`}</span>
+          <span className="text-lg font-normal text-white/75">{formatTime(indicator.target)}</span>
+        </>
+      ) : (
+        <>
+          {kind === "brightness" ? <SunIcon size={28} /> : pct === 0 ? <MuteIcon size={28} /> : <UnmuteIcon size={28} />}
+          <span>{pct}%</span>
+        </>
+      )}
     </div>
   );
 }

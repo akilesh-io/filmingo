@@ -5,6 +5,9 @@
 // pieces needed), and it is removed, along with its downloaded data, after IDLE_MS
 // without a request. At most MAX_ACTIVE torrents run at once (the least recently used
 // one is dropped). Downloads go to CACHE_DIR/torrents.
+//
+// Subtitle files shipped in the torrent (.srt/.vtt, e.g. YTS's Subs/ folder) are listed by
+// `subtitles()` and served as WebVTT by `serveSubtitle()`; only the one asked for downloads.
 const path = require("node:path");
 const fs = require("node:fs");
 const { CACHE_DIR } = require("./media");
@@ -14,6 +17,10 @@ const METADATA_TIMEOUT_MS = 60_000;
 const IDLE_MS = 10 * 60 * 1000;
 const MAX_ACTIVE = 3;
 const VIDEO_TYPES = { ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska" };
+const SUBTITLE_TYPES = new Set([".srt", ".vtt"]);
+const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024;
+// After a seek, fetch this much ahead of the read position first.
+const CRITICAL_BYTES = 24 * 1024 * 1024;
 
 const notFound = (message) => Object.assign(new Error(message), { status: 404 });
 const timedOut = (message) => Object.assign(new Error(message), { status: 504 });
@@ -72,7 +79,7 @@ async function open(infoHash, magnet) {
         clearTimeout(timer);
         const file = videoFile(torrent);
         if (!file) return reject(notFound("The torrent has no playable video file"));
-        // Fetch only the video, not samples or extras.
+        // Fetch only the video, not samples or extras (a subtitle downloads when asked for).
         for (const f of torrent.files) if (f !== file) f.deselect();
         resolve(file);
       });
@@ -112,6 +119,12 @@ async function serve(req, res, { infoHash, magnet }) {
   res.set("Content-Length", String(end - start + 1));
   if (req.method === "HEAD") return res.end();
 
+  // Seeking: ask the swarm for the pieces right after the new position before anything else.
+  const pieceLength = entry.torrent.pieceLength;
+  const first = Math.floor((file.offset + start) / pieceLength);
+  const last = Math.floor((file.offset + Math.min(end, start + CRITICAL_BYTES)) / pieceLength);
+  entry.torrent.critical(first, last);
+
   const stream = file.createReadStream({ start, end });
   entry.streams++;
   const done = () => {
@@ -122,6 +135,53 @@ async function serve(req, res, { infoHash, magnet }) {
   res.once("close", done);
   stream.on("error", () => res.destroy());
   stream.pipe(res);
+}
+
+// --- Subtitles shipped in the torrent ---------------------------------------------------
+
+const subtitleFiles = (torrent) =>
+  torrent.files.filter((f) => SUBTITLE_TYPES.has(path.extname(f.name).toLowerCase()) && f.length <= MAX_SUBTITLE_BYTES);
+
+// "Subs/English [SDH].eng.srt" -> { label: "English [SDH]", language: "eng" };
+// "Movie.2026.720p.WEBRip.x264.srt" (next to the video) -> { label: "Subtitles", language: null }.
+function describeSubtitle(file, video) {
+  const base = path.basename(file.name, path.extname(file.name));
+  const videoBase = path.basename(video.name, path.extname(video.name));
+  if (base === videoBase) return { label: "Subtitles", language: null };
+  const m = /^(.*?)[._ ]([a-z]{2,3})$/i.exec(base);
+  if (m && m[1].trim()) return { label: m[1].trim(), language: m[2].toLowerCase() };
+  return { label: base, language: null };
+}
+
+// The torrent's subtitle files: [{ index, label, language }], sorted by label.
+async function subtitles(infoHash, magnet) {
+  const { entry, file } = await open(infoHash, magnet);
+  return subtitleFiles(entry.torrent)
+    .map((f, index) => ({ index, ...describeSubtitle(f, file) }))
+    .sort((a, b) => (a.language === null) - (b.language === null) || a.label.localeCompare(b.label));
+}
+
+// SRT (or VTT) bytes -> WebVTT text. Decodes UTF-8, falling back to Windows-1252.
+function toVtt(bytes) {
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder("windows-1252").decode(bytes);
+  }
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (text.startsWith("WEBVTT")) return text;
+  // SRT timestamps use a comma before the milliseconds.
+  return "WEBVTT\n\n" + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+}
+
+async function serveSubtitle(res, { infoHash, magnet, index }) {
+  const { entry } = await open(infoHash, magnet);
+  const file = subtitleFiles(entry.torrent)[index];
+  if (!file) throw notFound("Subtitle not found");
+  entry.lastUsed = Date.now();
+  const bytes = Buffer.from(await file.arrayBuffer());
+  res.set({ "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "public, max-age=86400" }).send(toVtt(bytes));
 }
 
 // Progress for the player's buffering screen. null if the torrent isn't active.
@@ -155,4 +215,4 @@ async function close() {
   fs.rmSync(DOWNLOAD_DIR, { recursive: true, force: true });
 }
 
-module.exports = { serve, status, close };
+module.exports = { serve, status, subtitles, serveSubtitle, close };

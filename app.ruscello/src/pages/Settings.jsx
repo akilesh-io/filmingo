@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { CheckCircleFillIcon } from "@primer/octicons-react";
+import { deviceCapabilities } from "@/lib/playback";
 import { setSetting, useSetting } from "@/lib/settings";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import useTvFocusable from "@/tv/useTvFocusable";
@@ -11,11 +12,19 @@ const CARD_STYLES = [
   { value: "poster", label: "Vertical posters", hint: "2:3 posters" },
 ];
 
-// Display settings (saved on this device). Back returns home.
+// Value as a string for the option tiles ("true"/"false" for booleans).
+const PREFER_4K = [
+  { value: "false", label: "Full HD first", hint: "1080p, then 720p: quick to start from a swarm" },
+  { value: "true", label: "4K first", hint: "2160p when this device can play it" },
+];
+
+// Display and playback settings (saved on this device). Back returns home.
 export default function Settings() {
   const navigate = useNavigate();
   useBackKey(() => navigate("/"));
   const cardStyle = useSetting("cardStyle");
+  const prefer4k = useSetting("prefer4k");
+  const caps = deviceCapabilities();
 
   // Start on the current choice.
   useEffect(() => {
@@ -41,6 +50,25 @@ export default function Settings() {
           options={CARD_STYLES}
           value={cardStyle}
           onChange={(v) => setSetting("cardStyle", v)}
+        />
+      </section>
+
+      <section className="mt-12 max-w-3xl">
+        <h2 className="text-sm font-semibold uppercase tracking-widest text-muted">Playback</h2>
+        <h3 className="mt-4 text-xl font-semibold">Default quality</h3>
+        <p className="mt-1 text-muted">
+          Which version Play starts. 4K needs a fast swarm. HDR files play in HDR when the screen supports it.
+        </p>
+        <p className="mt-2 text-sm text-muted/80">
+          This device: 4K HEVC {caps.hevc4k ? "yes" : "no"} · 4K H.264 {caps.h264_4k ? "yes" : "no"} · HEVC {caps.hevc ? "yes" : "no"} · HDR
+          screen {caps.hdrScreen ? "yes" : "no"}
+        </p>
+        <OptionGroup
+          name="prefer4k"
+          label="Default quality"
+          options={PREFER_4K}
+          value={String(prefer4k)}
+          onChange={(v) => setSetting("prefer4k", v === "true")}
         />
       </section>
     </div>
@@ -73,12 +101,14 @@ function Option({ name, option, selected, onSelect }) {
         selected ? "border-accent bg-accent/10" : "border-transparent bg-ink-800 hover:bg-ink-700"
       }`}
     >
-      {/* A small picture of the card shape. */}
-      <div className="flex h-24 items-end gap-2" aria-hidden="true">
-        {option.value === "poster"
-          ? [0, 1, 2].map((i) => <div key={i} className="aspect-[2/3] h-full rounded bg-white/20" />)
-          : [0, 1].map((i) => <div key={i} className="aspect-video h-14 rounded bg-white/20" />)}
-      </div>
+      {/* For card styles, a small picture of the card shape. */}
+      {name === "cardStyle" && (
+        <div className="flex h-24 items-end gap-2" aria-hidden="true">
+          {option.value === "poster"
+            ? [0, 1, 2].map((i) => <div key={i} className="aspect-[2/3] h-full rounded bg-white/20" />)
+            : [0, 1].map((i) => <div key={i} className="aspect-video h-14 rounded bg-white/20" />)}
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3">
         <span>
           <span className="block font-semibold">{option.label}</span>

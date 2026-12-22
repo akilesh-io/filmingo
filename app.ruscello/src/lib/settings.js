@@ -6,6 +6,9 @@ const STORAGE_KEY = "filmingo.settings";
 
 export const DEFAULTS = {
   cardStyle: "poster", // "landscape" (16:9 stills) or "poster" (2:3)
+  prefer4k: false, // play 2160p by default when this device can decode it
+  subtitleSize: "medium", // "small", "medium" or "large"
+  subtitleLanguage: "", // the last subtitle language picked in the player ("" = off)
 };
 
 const listeners = new Set();
@@ -34,6 +37,11 @@ export function setSetting(name, value) {
 function subscribe(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+// Outside React (e.g. choosing a download): the current value.
+export function getSetting(name) {
+  return current[name];
 }
 
 export function useSetting(name) {

@@ -1,22 +1,44 @@
 // Choosing which download to stream, and formatting playback times.
 
+import { getSetting } from "@/lib/settings";
+
 const QUALITY_RANK = { "1080p": 4, "720p": 3, "2160p": 2, "480p": 1 };
+const QUALITY_RANK_4K = { "2160p": 5, ...QUALITY_RANK };
+
+let probe;
+const supports = (codecs) => {
+  probe ??= document.createElement("video");
+  return codecs.some((c) => probe.canPlayType(`video/mp4; codecs="${c}"`) !== "");
+};
+
+// What this device can decode and show, for the 4K setting and the version list.
+export function deviceCapabilities() {
+  return {
+    hevc: supports(["hvc1.1.6.L120.90", "hev1.1.6.L120.90"]),
+    // 4K HEVC Main 10 (level 5.1): the profile 4K and HDR files use.
+    hevc4k: supports(["hvc1.2.4.L153.B0", "hev1.2.4.L153.B0"]),
+    h264_4k: supports(["avc1.640033"]),
+    hdrScreen: window.matchMedia?.("(dynamic-range: high)").matches ?? false,
+  };
+}
 
 // Whether this device can decode a download's video. YTS files are MP4: x264 plays
-// everywhere; x265 (HEVC) only where the browser or TV supports it.
+// everywhere (4K x264 needs H.264 level 5.1); x265 (HEVC) only where the browser or TV
+// supports it, and 4K x265 needs 4K Main 10 decoding.
 export function canPlay(download) {
   if (!download.stream) return false;
-  if (download.codec !== "x265") return true;
-  const video = document.createElement("video");
-  return ["hvc1.1.6.L120.90", "hev1.1.6.L120.90"].some((c) => video.canPlayType(`video/mp4; codecs="${c}"`) !== "");
+  const caps = deviceCapabilities();
+  const is4k = download.quality === "2160p";
+  if (download.codec !== "x265") return !is4k || caps.h264_4k;
+  return is4k ? caps.hevc4k : caps.hevc;
 }
 
 // The download to play by default: playable, then 1080p over 720p over 4K (4K is heavy to
-// stream from a swarm), then the best-seeded.
+// stream from a swarm; with the "prefer4k" setting, 4K first), then the best-seeded.
+// HDR files play as HDR wherever the browser and screen support it.
 export function pickDownload(downloads) {
-  return downloads
-    .filter(canPlay)
-    .sort((a, b) => (QUALITY_RANK[b.quality] ?? 0) - (QUALITY_RANK[a.quality] ?? 0) || b.seeds - a.seeds)[0];
+  const rank = getSetting("prefer4k") ? QUALITY_RANK_4K : QUALITY_RANK;
+  return downloads.filter(canPlay).sort((a, b) => (rank[b.quality] ?? 0) - (rank[a.quality] ?? 0) || b.seeds - a.seeds)[0];
 }
 
 export function formatTime(seconds) {
