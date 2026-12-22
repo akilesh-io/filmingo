@@ -11,6 +11,7 @@ import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
 import useTvFocusable from "@/tv/useTvFocusable";
+import Rating from "@/components/Rating";
 
 const FILTERS_FOCUS_KEY = "SEARCH_FILTERS";
 const FILTER_NAMES = ["genre", "quality", "rating", "year", "language", "sort"];
@@ -80,7 +81,7 @@ function Filters({ filters, onChange, onClear }) {
     options.minRating && {
       name: "rating",
       label: "Rating",
-      options: [any, ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map((r) => ({ value: String(r), label: `${r}+ ★` }))],
+      options: [any, ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map((r) => ({ value: String(r), label: <Rating value={`${r}+`} /> }))],
     },
     options.year && {
       name: "year",

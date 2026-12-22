@@ -4,6 +4,7 @@ import { FocusContext } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useTvFocusable from "@/tv/useTvFocusable";
 import { primaryButton } from "./styles";
+import Rating from "@/components/Rating";
 
 export const HERO_FOCUS_KEY = "HERO";
 const TOP_OF_PAGE = { block: "end", inline: "nearest", behavior: "smooth" };
@@ -25,7 +26,7 @@ function HeroBanner({ movie, onSelect }) {
       <div className="relative max-w-2xl space-y-4 px-6 pb-24 md:px-12">
         <h1 className="text-4xl font-bold text-white drop-shadow md:text-6xl">{movie.title}</h1>
         <p className="text-white/85">
-          <span className="font-semibold text-muted">★ {movie.rating}</span> · {movie.year}
+          <Rating value={movie.rating} className="font-semibold text-muted" /> · {movie.year}
           {movie.runtime && ` · ${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`}
           {movie.certification && ` · ${movie.certification}`} · {movie.genres.slice(0, 3).join(", ")}
         </p>

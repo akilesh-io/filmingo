@@ -1,7 +1,7 @@
 import { Suspense, use, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
-import { ArrowLeftIcon, CheckIcon, CopyIcon, DownloadIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
+import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
 import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
@@ -11,6 +11,7 @@ import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
 import useTvFocusable from "@/tv/useTvFocusable";
+import Rating from "@/components/Rating";
 
 const ACTIONS_FOCUS_KEY = "DETAILS_ACTIONS";
 const TOP_OF_PAGE = { block: "end", inline: "nearest", behavior: "smooth" };
@@ -57,7 +58,7 @@ function Details({ id, onBack }) {
           <div className="max-w-3xl space-y-5">
             <h1 className="text-4xl font-bold md:text-5xl">{movie.title}</h1>
             <p className="text-lg text-muted">
-              <span className="font-semibold text-muted">★ {movie.rating}</span> · {movie.year}
+              <Rating value={movie.rating} className="font-semibold text-muted" /> · {movie.year}
               {movie.runtime && ` · ${hours ? `${hours}h ` : ""}${movie.runtime % 60}m`}
               {movie.certification && ` · ${movie.certification}`}
               {movie.language && ` · ${movie.language.toUpperCase()}`}
@@ -162,7 +163,14 @@ function Downloads({ movie }) {
                   {t.size} · {t.codec} · {t.audioChannels} ch
                 </p>
                 <p className="text-sm">
-                  <span className="text-ok">▲ {t.seeds}</span> <span className="text-muted/80">▼ {t.peers}</span>
+                  <span className="inline-flex items-center gap-1 text-ok">
+                    <ArrowUpIcon aria-label="Seeds" className="h-[0.9em] w-[0.9em]" />
+                    {t.seeds}
+                  </span>{" "}
+                  <span className="ml-2 inline-flex items-center gap-1 text-muted/80">
+                    <ArrowDownIcon aria-label="Peers" className="h-[0.9em] w-[0.9em]" />
+                    {t.peers}
+                  </span>
                 </p>
               </div>
               {canPlay(t) && (

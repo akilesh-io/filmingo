@@ -1,5 +1,6 @@
 import { mediaUrl } from "@/api/catalog";
 import useTvFocusable from "@/tv/useTvFocusable";
+import Rating from "@/components/Rating";
 
 // Keep the focused card's row near the middle of the screen while moving through rows.
 const CARD_SCROLL = { block: "center", inline: "nearest", behavior: "smooth" };
@@ -33,7 +34,7 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-2 pt-8 opacity-0 transition-opacity group-hover:opacity-100 group-data-[focused=true]:opacity-100">
         <p className="line-clamp-2 text-sm font-semibold text-white">{movie.title}</p>
         <p className="text-xs text-muted">
-          {movie.year} · ★ {movie.rating}
+          {movie.year} · <Rating value={movie.rating} />
         </p>
       </div>
     </button>
