@@ -8,7 +8,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Readable } = require("node:stream");
-const { UpstreamError } = require("./cachedJson");
+const { upstreamError } = require("./cachedJson");
 
 const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, "..", "data", "cache");
 const IMAGE_DIR = path.join(CACHE_DIR, "images");
@@ -51,30 +51,30 @@ function decodeImageKey(key) {
 async function fetchAllowed(url) {
   let current = new URL(url);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!isAllowed(current)) throw new UpstreamError(`refusing to fetch ${current.hostname}`);
+    if (!isAllowed(current)) throw upstreamError(`refusing to fetch ${current.hostname}`);
     let res;
     try {
       res = await fetch(current, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (err) {
-      throw new UpstreamError(`media request failed: ${err.message}`, { cause: err });
+      throw upstreamError(`media request failed: ${err.message}`, err);
     }
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       current = new URL(res.headers.get("location"), current);
       continue;
     }
-    if (!res.ok) throw new UpstreamError(`media upstream responded with HTTP ${res.status}`);
+    if (!res.ok) throw upstreamError(`media upstream responded with HTTP ${res.status}`);
     return res;
   }
-  throw new UpstreamError("too many redirects");
+  throw upstreamError("too many redirects");
 }
 
 async function readLimited(res, maxBytes) {
-  if (Number(res.headers.get("content-length")) > maxBytes) throw new UpstreamError("media too large");
+  if (Number(res.headers.get("content-length")) > maxBytes) throw upstreamError("media too large");
   const chunks = [];
   let size = 0;
   for await (const chunk of res.body) {
     size += chunk.length;
-    if (size > maxBytes) throw new UpstreamError("media too large");
+    if (size > maxBytes) throw upstreamError("media too large");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -100,7 +100,7 @@ async function getImage(key) {
   const pending = (async () => {
     const res = await fetchAllowed(url);
     const contentType = res.headers.get("content-type") || "";
-    if (!contentType.startsWith("image/")) throw new UpstreamError(`not an image (${contentType || "no type"})`);
+    if (!contentType.startsWith("image/")) throw upstreamError(`not an image (${contentType || "no type"})`);
     const body = await readLimited(res, MAX_IMAGE_BYTES);
 
     // Write to temp files, then rename: a crash never leaves a half-written image cached.

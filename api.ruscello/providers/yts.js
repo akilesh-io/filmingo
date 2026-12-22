@@ -7,7 +7,7 @@
 // - movie_details for an unknown id returns a movie with id 0.
 // - movie_suggestions reports movie_count 0 even when it returns movies.
 // - images and .torrent URLs on yts.pw redirect to img.yts.pw.
-const { cachedJson, UpstreamError } = require("../lib/cachedJson");
+const { cachedJson, upstreamError } = require("../lib/cachedJson");
 const { imagePath } = require("../lib/media");
 
 // The API's host has moved before (yts.gg -> movies-api.accel.li), so keep it configurable.
@@ -37,7 +37,7 @@ function api(endpoint, params, ttlMs) {
       .sort(([a], [b]) => a.localeCompare(b))
   ).toString();
   return cachedJson(`yts:${endpoint}?${query}`, `${BASE_URL}/${endpoint}.json?${query}`, ttlMs, (json) => {
-    if (json?.status !== "ok") throw new UpstreamError(`YTS error: ${json?.status_message || "invalid response"}`);
+    if (json?.status !== "ok") throw upstreamError(`YTS error: ${json?.status_message || "invalid response"}`);
     return json.data;
   });
 }

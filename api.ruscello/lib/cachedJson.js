@@ -1,17 +1,12 @@
 // GET JSON from a third-party API, cached in SQLite (`api_cache`).
-//
-// A cached copy is served until its TTL runs out. If the upstream then fails, the stale
-// copy is served instead of an error. Concurrent requests for the same URL share one fetch.
 const { db } = require("../db");
 
 const TIMEOUT_MS = 10_000;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 
-class UpstreamError extends Error {
-  constructor(message, options) {
-    super(message, options);
-    this.status = 502;
-  }
+// An error from a third-party service: the API answers it with 502 Bad Gateway.
+function upstreamError(message, cause) {
+  return Object.assign(new Error(message, { cause }), { status: 502 });
 }
 
 const selectCached = db.prepare("SELECT body, fetched_at FROM api_cache WHERE key = ?");
@@ -29,11 +24,11 @@ async function fetchJson(url, validate) {
   try {
     res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (err) {
-    throw new UpstreamError(`upstream request failed: ${err.message}`, { cause: err });
+    throw upstreamError(`upstream request failed: ${err.message}`, err);
   }
-  if (!res.ok) throw new UpstreamError(`upstream responded with HTTP ${res.status}`);
+  if (!res.ok) throw upstreamError(`upstream responded with HTTP ${res.status}`);
   const json = await res.json().catch(() => {
-    throw new UpstreamError("upstream sent invalid JSON");
+    throw upstreamError("upstream sent invalid JSON");
   });
   return validate ? validate(json) : json;
 }
@@ -69,4 +64,4 @@ function pruneJsonCache() {
   return deleteOlderThan.run(Date.now() - PRUNE_AFTER_MS).changes;
 }
 
-module.exports = { cachedJson, pruneJsonCache, UpstreamError };
+module.exports = { cachedJson, pruneJsonCache, upstreamError };
