@@ -100,7 +100,10 @@ async function getImage(key) {
   const pending = (async () => {
     const res = await fetchAllowed(url);
     const contentType = res.headers.get("content-type") || "";
-    if (!contentType.startsWith("image/")) throw upstreamError(`not an image (${contentType || "no type"})`);
+    // Raster images only: an SVG can carry script.
+    if (!contentType.startsWith("image/") || contentType.includes("svg")) {
+      throw upstreamError(`not a raster image (${contentType || "no type"})`);
+    }
     const body = await readLimited(res, MAX_IMAGE_BYTES);
 
     // Write to temp files, then rename: a crash never leaves a half-written image cached.

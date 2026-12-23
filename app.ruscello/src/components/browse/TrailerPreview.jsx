@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { EMBED_SANDBOX } from "@/lib/embedSandbox";
 
 // A muted, control-less trailer playing over a card (YouTube only, via the `trailer.embed`
 // URL from the API). It talks to the player with postMessage (the embed API's "listening"
@@ -71,6 +72,7 @@ export default function TrailerPreview({ trailer }) {
       aria-hidden="true"
       tabIndex={-1}
       allow="autoplay; encrypted-media"
+      sandbox={EMBED_SANDBOX}
       onLoad={listen}
       className={`pointer-events-none absolute inset-0 h-full w-full border-0 transition-opacity duration-500 ${
         playing ? "opacity-100" : "opacity-0"

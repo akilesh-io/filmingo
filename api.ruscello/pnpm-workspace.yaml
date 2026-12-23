@@ -4,3 +4,10 @@ allowBuilds:
   node-datachannel: true
   utf-8-validate: false
   utp-native: true
+
+auditConfig:
+  ignoreGhsas:
+    # ip's isPublic() misjudges some addresses (no fixed version exists). Only
+    # bittorrent-tracker's tracker *server* (lib/server/parse-udp.js) uses ip; this API only
+    # runs webtorrent's client, so the vulnerable code never runs here.
+    - GHSA-2p57-rm9w-gvfp

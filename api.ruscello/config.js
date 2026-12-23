@@ -13,6 +13,13 @@ module.exports = {
   // The catalogue whose rows lead the home screen.
   primaryCatalog: process.env.PRIMARY_CATALOG || "yts",
 
+  // Websites allowed to call this API from a browser (CORS and Socket.IO). Anything else
+  // can't read or change your list and progress. CORS_ORIGINS overrides it: a comma-separated
+  // list, or "*" for any site.
+  allowedOrigins: process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
+    : ["http://localhost:3000", "http://127.0.0.1:3000", "https://filmingo.akilesh.in"],
+
   // API streaming: embed players. The browser loads these in an iframe straight from the
   // player's site (they can't be proxied). Movies get a "Watch online" choice for every
   // enabled player that can use one of their ids. Players are tried in this order.

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { readPlayerEvent } from "@/lib/embedEvents";
+import { EMBED_SANDBOX } from "@/lib/embedSandbox";
 
 const SAVE_EVERY_MS = 15_000;
 const MIN_START_SECONDS = 5; // don't bother resuming from the first few seconds
@@ -74,6 +75,7 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
       title={title}
       allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
       allowFullScreen
+      sandbox={EMBED_SANDBOX}
       referrerPolicy="origin"
       className="absolute inset-0 h-full w-full border-0 bg-black"
     />
