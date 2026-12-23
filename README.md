@@ -36,7 +36,7 @@ I abandoned this project but you don't, If you like this project own it
 
 This repo holds both halves of the app:
 
-- `api.ruscello/`: Socket.IO server that relays playback events between people in a room (port 5000)
+- `api.ruscello/`: Express API (port 5000). It serves the movie catalogue at `/api/v1`, proxying and caching the content providers, and hosts a Socket.IO server kept for a future watch party.
 - `app.ruscello/`: Vite + React frontend (port 3000)
 
 🌀 Spin up the local development servers:
@@ -49,32 +49,38 @@ $ cd api.ruscello && pnpm install && pnpm dev
 $ cd app.ruscello && pnpm install && pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. To test syncing locally, open the same room in several tabs.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 
 ## 🌳 Environment Variables
 
 | Package | Variable | Default | Purpose |
 |---|---|---|---|
-| `app.ruscello` | `VITE_API_URL` | `http://localhost:5000` | Socket.IO server URL. It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
+| `app.ruscello` | `VITE_API_URL` | `http://localhost:5000` | api.ruscello URL (the `/api/v1` content API). It is baked in at build time, so set it before `pnpm build`. See `.env.example`. |
 | `api.ruscello` | `PORT` | `5000` | Port the server listens on |
+| `api.ruscello` | `PRIMARY_CATALOG` | `yts` | Provider whose rows and search make up the home screen |
+| `api.ruscello` | `YTS_API_URL` | `https://movies-api.accel.li/api/v2` | YTS API base URL. The frontend never calls it: data, images and `.torrent` files go through `/api/v1` |
+| `api.ruscello` | `YTS_SEARCH_INDEX` | on | `off` stops the local YTS catalogue copy (about 130 MB in the database, crawled in the background: about 8 minutes on first start, then weekly, plus hourly new additions) that lets search filter YTS by language and year |
+| `api.ruscello` | `THE_MOVIE_DB_API_KEY` | (none) | TMDB key (the API Read Access Token, or the older API Key) for the TMDB catalogue under API streaming. Keep it in `api.ruscello/.env` (git-ignored, loaded at start); without it TMDB is off. See `api.ruscello/.env.example`. |
+| `api.ruscello` | `CORS_ORIGINS` | localhost:3000 and the production site | Sites allowed to call the API from a browser (comma-separated, or `*`) |
+| `api.ruscello` | `CACHE_DIR` | `data/cache` | Where proxied images are cached, and torrents download while streaming (deleted when idle) |
 | `api.ruscello` | `DB_PATH` | `data/filmingo.db` | SQLite database file, created on first start. Migrations in `db/migrations/` run automatically. |
 
 
 ## 👣 Steps
 
-1. Create a room ➕
-2. Invite your friends 🕺
-3. Add video 🎬
-4. Chill 🍿
+1. Browse or search movies 🔎
+2. Press Play 🎬
+3. Chill 🍿
 
 ## ✨ Features
 
-✅  Minimal UI 🔮  
-✅  Floating video 📺  
-✅  Stream youtube videos ▶️  
-✅  Local media playback 📁  
-✅  Sync playback 🔄  
+✅  Streaming-style catalogue 🔮  
+✅  TV remote navigation 📺  
+✅  Torrent streaming in a [Shaka Player](https://github.com/shaka-project/shaka-player) player ▶️  
+✅  My list, Continue watching, recommendations 📌  
+✅  Magnet links and `.torrent` downloads 🧲  
+🔳  Watch party (sync playback with friends) 🔄  
 🔳  Stream online videos 🌐  
 🔳  Torrent Streaming 🧲   
 🔳  Subtitles 📄   
