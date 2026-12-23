@@ -49,7 +49,11 @@ const { allowHosts } = require("../lib/media");
 const config = require("../config");
 
 // A provider can switch itself off (e.g. TMDB without an API key) with `enabled: false`.
-const PROVIDERS = [require("./yts"), require("./tmdb")].filter((p) => p.enabled !== false);
+const ALL_PROVIDERS = [require("./yts"), require("./tmdb")];
+const PROVIDERS = ALL_PROVIDERS.filter((p) => p.enabled !== false);
+for (const p of ALL_PROVIDERS.filter((p) => p.enabled === false)) {
+  console.warn(`[providers] ${p.name} is off: ${p.disabledReason ?? "disabled"}`);
+}
 
 const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
 for (const p of PROVIDERS) allowHosts(p.mediaHosts ?? []);

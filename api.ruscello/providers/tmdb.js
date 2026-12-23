@@ -238,6 +238,7 @@ module.exports = {
   name: "TMDB",
   source: "api",
   enabled: Boolean(apiKey),
+  disabledReason: "THE_MOVIE_DB_API_KEY is not set (put it in api.ruscello/.env)",
   ids: ["tmdbId", "imdbId"],
   mediaHosts: ["image.tmdb.org"],
 
