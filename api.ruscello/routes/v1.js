@@ -74,18 +74,32 @@ router.use((req, res, next) => {
 const infoHashOf = (magnet) => /xt=urn:btih:([a-f0-9]{40})/i.exec(magnet ?? "")?.[1]?.toLowerCase() ?? null;
 
 // Details plus a `stream` path on each download that can be streamed (has a magnet).
+// A movie without downloads of its own (e.g. from TMDB) gets the torrents a torrent
+// catalogue has for the same IMDb id.
 async function movieDetails(id) {
   const { provider, nativeId } = withCatalog(id);
   const movie = await provider.catalog.movie(nativeId);
   if (!movie) throw notFound("Movie not found");
+  const downloads = movie.downloads.length > 0 ? movie.downloads : await linkedDownloads(movie.imdbId);
   return {
     ...movie,
     streams: streamsFor({ imdbId: movie.imdbId, tmdbId: movie.tmdbId }),
-    downloads: movie.downloads.map((d) => ({
+    downloads: downloads.map((d) => ({
       ...d,
       stream: infoHashOf(d.magnet) ? `/api/v1/movies/${movie.id}/downloads/${d.id}/stream` : null,
     })),
   };
+}
+
+// Downloads of the same movie in a torrent catalogue. Their `file` paths keep pointing at
+// that catalogue's movie; `stream` paths are built on the movie asked for.
+async function linkedDownloads(imdbId) {
+  if (!imdbId) return [];
+  for (const provider of catalogs.filter((p) => p.catalog.findByImdbId)) {
+    const match = await provider.catalog.findByImdbId(imdbId).catch(() => null);
+    if (match?.downloads.length) return match.downloads;
+  }
+  return [];
 }
 
 async function findDownload(id, downloadId) {
@@ -122,8 +136,9 @@ router.get("/home", async (req, res) => {
   const source = req.query.source;
   if (source !== undefined && !["torrent", "api"].includes(source)) throw badRequest("source must be torrent or api");
   // The common home: personal rows, then every catalog's rows, the primary one first.
+  // In a section, its own kind of catalogue comes first (TMDB before YTS under API streaming).
   const shown = source
-    ? catalogs.filter((p) => inSection(p, source))
+    ? [...catalogs.filter((p) => p.source === source), ...catalogs.filter((p) => p.source !== source && inSection(p, source))]
     : [primaryCatalog, ...catalogs.filter((p) => p !== primaryCatalog)];
   const mine = source ? [] : (await personalRows()).map((r) => ({ id: `me.${r.key}`, title: r.title }));
   const rows = shown.flatMap((p) => p.catalog.rows().map((r) => ({ id: `${p.id}.${r.key}`, title: r.title })));

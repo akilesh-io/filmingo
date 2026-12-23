@@ -19,6 +19,8 @@
 //         from searchOptions. `total` is null when the provider had to filter pages itself.
 //       movie(nativeId): Details | null
 //       similar(nativeId): Summary[]
+//       findByImdbId?(imdbId): Details | null   // lets catalogues without files link to
+//                                               // this one's downloads (torrent catalogues)
 //     },
 //     downloads?: {                 // files behind Details.downloads[].file
 //       file(nativeId, downloadId): { url, filename, contentType } | null
@@ -46,7 +48,8 @@
 const { allowHosts } = require("../lib/media");
 const config = require("../config");
 
-const PROVIDERS = [require("./yts")];
+// A provider can switch itself off (e.g. TMDB without an API key) with `enabled: false`.
+const PROVIDERS = [require("./yts"), require("./tmdb")].filter((p) => p.enabled !== false);
 
 const byId = new Map(PROVIDERS.map((p) => [p.id, p]));
 for (const p of PROVIDERS) allowHosts(p.mediaHosts ?? []);

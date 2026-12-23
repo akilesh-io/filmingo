@@ -12,6 +12,7 @@
 // - sort_by=year/title return junk (year 0, empty titles) first, so they aren't offered.
 const { cachedJson, upstreamError } = require("../lib/cachedJson");
 const { imagePath } = require("../lib/media");
+const { youtubeTrailer } = require("./trailer");
 const config = require("../config");
 
 const BASE_URL = config.catalogs.yts.apiUrl.replace(/\/+$/, "");
@@ -135,7 +136,7 @@ function summary(m) {
     backdrop: imagePath(m.background_image_original || m.background_image),
     thumb: imagePath(still(m, "medium")),
     thumbLarge: imagePath(still(m, "large")),
-    trailer: trailer(m.yt_trailer_code),
+    trailer: youtubeTrailer(m.yt_trailer_code),
   };
 }
 
@@ -146,18 +147,6 @@ function summary(m) {
 function still(m, size) {
   const bg = m.background_image_original || m.background_image;
   return bg && /\/background(_original)?\.jpg$/.test(bg) ? bg.replace(/background(_original)?\.jpg$/, `${size}-screenshot1.jpg`) : null;
-}
-
-// A YouTube trailer: `embed` is the player URL (privacy-enhanced domain) the frontend
-// iframes for previews. Only well-formed video ids, since they end up in a URL.
-function trailer(code) {
-  if (!code || !/^[\w-]{6,20}$/.test(code)) return null;
-  return {
-    type: "youtube",
-    key: code,
-    url: `https://www.youtube.com/watch?v=${code}`,
-    embed: config.trailers.youtubeEmbed.replace("{key}", code),
-  };
 }
 
 function magnet(m, t) {
@@ -231,6 +220,15 @@ module.exports = {
       if (!/^\d{1,9}$/.test(nativeId)) return [];
       const data = await api("movie_suggestions", { movie_id: nativeId }, 24 * HOUR);
       return (data.movies ?? []).map(summary);
+    },
+
+    // The same movie by IMDb id (YTS search matches IMDb codes), so other catalogues can link
+    // to its torrents. List results carry the torrents, so this is one request.
+    async findByImdbId(imdbId) {
+      if (!/^tt\d{5,10}$/.test(imdbId)) return null;
+      const data = await api("list_movies", { query_term: imdbId }, 24 * HOUR);
+      const m = (data.movies ?? []).find((x) => x.imdb_code === imdbId);
+      return m ? details(m) : null;
     },
   },
 

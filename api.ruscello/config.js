@@ -8,6 +8,13 @@ module.exports = {
       // The YTS API host has moved before (yts.gg -> movies-api.accel.li).
       apiUrl: process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2",
     },
+    // TMDB, listed under API streaming. The key (the "API Read Access Token" or the older
+    // "API Key") comes from THE_MOVIE_DB_API_KEY, kept in .env; without it TMDB is off.
+    tmdb: {
+      apiUrl: "https://api.themoviedb.org/3",
+      imageUrl: "https://image.tmdb.org/t/p",
+      apiKey: process.env.THE_MOVIE_DB_API_KEY || "",
+    },
   },
 
   // The catalogue whose rows lead the home screen.

@@ -19,14 +19,35 @@ const deleteOlderThan = db.prepare("DELETE FROM api_cache WHERE fetched_at < ?")
 const inFlight = new Map();
 
 // `validate(json)` may throw (e.g. on an API-level error) or return the part to cache.
-async function fetchJson(url, validate) {
+// Connections that fail before any answer (reset, refused, DNS) are tried again: some
+// networks drop a share of new connections to a host (TMDB from some Indian ISPs). HTTP
+// errors and timeouts are not retried.
+const CONNECT_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 300;
+
+async function fetchWithRetry(url, options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch (err) {
+      const timedOut = err.name === "TimeoutError";
+      if (timedOut || attempt === CONNECT_ATTEMPTS) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+  }
+}
+
+async function fetchJson(url, validate, headers) {
   let res;
   try {
-    res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetchWithRetry(url, { headers: { Accept: "application/json", ...headers } });
   } catch (err) {
-    throw upstreamError(`upstream request failed: ${err.message}`, err);
+    throw upstreamError(`upstream request failed: ${err.cause?.code || err.message}`, err);
   }
-  if (!res.ok) throw upstreamError(`upstream responded with HTTP ${res.status}`);
+  if (!res.ok) {
+    // upstreamStatus lets a provider tell "not found" from an outage.
+    throw Object.assign(upstreamError(`upstream responded with HTTP ${res.status}`), { upstreamStatus: res.status });
+  }
   const json = await res.json().catch(() => {
     throw upstreamError("upstream sent invalid JSON");
   });
@@ -38,13 +59,14 @@ async function fetchJson(url, validate) {
  * @param {string} url      URL to GET
  * @param {number} ttlMs    how long a cached copy is fresh
  * @param {(json) => any} [validate]  throw to reject a response; return value is what gets cached
+ * @param {object} [headers]  extra request headers (e.g. Authorization); not part of the key
  */
-async function cachedJson(key, url, ttlMs, validate) {
+async function cachedJson(key, url, ttlMs, validate, headers) {
   const cached = selectCached.get(key);
   if (cached && Date.now() - cached.fetched_at < ttlMs) return JSON.parse(cached.body);
   if (inFlight.has(key)) return inFlight.get(key);
 
-  const pending = fetchJson(url, validate)
+  const pending = fetchJson(url, validate, headers)
     .then((data) => {
       upsertCached.run(key, JSON.stringify(data), Date.now());
       return data;
