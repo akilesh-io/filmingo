@@ -7,10 +7,12 @@
 // - movie_details for an unknown id returns a movie with id 0.
 // - movie_suggestions reports movie_count 0 even when it returns movies.
 // - images and .torrent URLs on yts.pw redirect to img.yts.pw.
-// - `language` and `year` parameters are ignored. A year alone works as `query_term`; with
-//   a text query (or for language) we filter each fetched page instead.
+// - `language` and `year` parameters are ignored. Search with those filters (or sorted by
+//   year) uses the local index (providers/ytsIndex.js) once it has been built; until then a
+//   year alone works as `query_term`, and otherwise we filter each fetched page.
 // - sort_by=year/title return junk (year 0, empty titles) first, so they aren't offered.
-const { cachedJson, upstreamError } = require("../lib/cachedJson");
+const { cachedJson, fetchJson, upstreamError } = require("../lib/cachedJson");
+const { createYtsIndex } = require("./ytsIndex");
 const { imagePath } = require("../lib/media");
 const { youtubeTrailer } = require("./trailer");
 const config = require("../config");
@@ -34,17 +36,29 @@ const TRACKERS = [
   "https://tracker.pmman.tech:443/announce",
 ];
 
-function api(endpoint, params, ttlMs) {
-  const query = new URLSearchParams(
+function queryString(params) {
+  return new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== null && v !== "")
       .sort(([a], [b]) => a.localeCompare(b))
   ).toString();
-  return cachedJson(`yts:${endpoint}?${query}`, `${BASE_URL}/${endpoint}.json?${query}`, ttlMs, (json) => {
-    if (json?.status !== "ok") throw upstreamError(`YTS error: ${json?.status_message || "invalid response"}`);
-    return json.data;
-  });
 }
+
+function readData(json) {
+  if (json?.status !== "ok") throw upstreamError(`YTS error: ${json?.status_message || "invalid response"}`);
+  return json.data;
+}
+
+function api(endpoint, params, ttlMs) {
+  const query = queryString(params);
+  return cachedJson(`yts:${endpoint}?${query}`, `${BASE_URL}/${endpoint}.json?${query}`, ttlMs, readData);
+}
+
+// Crawling reads thousands of pages once each: not worth caching.
+const searchIndex = createYtsIndex({
+  fetchList: (params) => fetchJson(`${BASE_URL}/list_movies.json?${queryString(params)}`, readData),
+  summary: (m) => summary(m),
+});
 
 // --- Home rows: key -> list_movies params -------------------------------------------------
 
@@ -87,7 +101,17 @@ const searchOptions = {
   year: true,
 };
 
-async function search({ query, genre, quality, minRating, year, language, sort = "popular" }, page = 1) {
+// Filters the YTS API can't apply go to the local index, once it's built.
+function needsIndex({ year, language, sort }) {
+  return Boolean(year || language || sort === "year");
+}
+
+async function search(filters, page = 1) {
+  if (needsIndex(filters) && searchIndex.isReady()) return searchIndex.search(filters, page);
+  return searchApi(filters, page);
+}
+
+async function searchApi({ query, genre, quality, minRating, year, language, sort = "popular" }, page = 1) {
   const yearAsQuery = year && !query; // the only way YTS narrows by year
   const params = {
     query_term: query || (yearAsQuery ? String(year) : undefined),
@@ -196,6 +220,11 @@ module.exports = {
   // Details carry an IMDb id, so embed players keyed by it can play these movies too.
   ids: ["imdbId"],
   mediaHosts: ["yts.pw", "img.yts.pw"],
+
+  startBackgroundJobs() {
+    if (config.catalogs.yts.searchIndex) searchIndex.start();
+  },
+  searchIndexStatus: () => (config.catalogs.yts.searchIndex ? searchIndex.status() : null),
 
   catalog: {
     rows: () => rowDefinitions().map(({ key, title }) => ({ key, title })),

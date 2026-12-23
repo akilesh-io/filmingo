@@ -86,4 +86,5 @@ function pruneJsonCache() {
   return deleteOlderThan.run(Date.now() - PRUNE_AFTER_MS).changes;
 }
 
-module.exports = { cachedJson, pruneJsonCache, upstreamError };
+// fetchJson is for bulk reads that shouldn't fill the cache (e.g. crawling a catalogue).
+module.exports = { cachedJson, fetchJson, pruneJsonCache, upstreamError };

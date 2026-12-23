@@ -80,7 +80,14 @@ function describe() {
     capabilities: ["catalog", "downloads"].filter((c) => p[c]),
     ids: p.ids ?? [],
     primary: p === primaryCatalog,
+    searchIndex: p.searchIndexStatus?.() ?? null,
   }));
 }
 
-module.exports = { providers: PROVIDERS, primaryCatalog, resolveId, describe };
+// Background work some providers do (e.g. YTS keeping its search index fresh). Started by
+// bin/www, so scripts that only require the providers don't start crawling.
+function startBackgroundJobs() {
+  for (const p of PROVIDERS) p.startBackgroundJobs?.();
+}
+
+module.exports = { providers: PROVIDERS, primaryCatalog, resolveId, describe, startBackgroundJobs };

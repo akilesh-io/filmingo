@@ -7,6 +7,9 @@ module.exports = {
     yts: {
       // The YTS API host has moved before (yts.gg -> movies-api.accel.li).
       apiUrl: process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2",
+      // Keep a local copy of the catalogue (providers/ytsIndex.js) so search can filter by
+      // language and year. YTS_SEARCH_INDEX=off turns it off.
+      searchIndex: process.env.YTS_SEARCH_INDEX !== "off",
     },
     // TMDB, listed under API streaming. The key (the "API Read Access Token" or the older
     // "API Key") comes from THE_MOVIE_DB_API_KEY, kept in .env; without it TMDB is off.

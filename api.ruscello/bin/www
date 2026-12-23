@@ -6,6 +6,7 @@ const torrents = require("../lib/torrentStream");
 const io = require("../ws/socketapi");
 const db = require("../db");
 const { allowSocketRequest, corsOptions } = require("../lib/security");
+const { startBackgroundJobs } = require("../providers");
 
 const port = normalizePort(process.env.PORT || 5000);
 app.set("port", port);
@@ -22,6 +23,7 @@ io.attach(server, {
 });
 
 server.listen(port);
+startBackgroundJobs();
 
 // Close the database cleanly on shutdown (Ctrl+C, `node --watch` restarts, process managers).
 function shutdown(signal) {
