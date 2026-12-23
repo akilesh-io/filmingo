@@ -112,41 +112,64 @@ https://github.com/qqdaiyu55/YanQi/blob/ab61d5933dd106fbed33ee4b6681907353c1bbc2
 
 * **[Additional Reference](https://akilesh-io.notion.site/Facetime-for-android-eb22f08b7f8248d3becdaedd438be017?pvs=4) In Notion**
 
+SDK:
+Samsung tv  - https://developer.samsung.com/smarttv/develop/extension-libraries.html
+WebOS       - https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine#web-engine
+Android     - 
+### Existing
+https://avatv.xyz/#top
+### API: 
+https://www.vidy.st/#overview
 
-- advance search http://localhost:3000/search?language=ta language filter not giving me any results
-- Pre Load - If I feel like watching some movie Ill add to my list so that added movie alone can be predownloaded from torrent or any other service into my server media dir and stream it directly so that the content/streaming will be faster, suggest other way to make streaming faster without buffer
-- on end od a season ep play next ep with a thumbnail like play next ep with some timer
+## TODO:  
+
+* Back SVG on top left on a playing video 
 - on hover enlarge that hovered movie thumbnail and play the video or better show some pic clips of that movie playing youtuve video is slow for a preview
 - no need multipe pages just one home and on click on movie no need to take to new route /movie show it in same home page but on bottom drawer with the existing details if clicked on play then take it to video player screen
+* After a series episode over show next episode to play at end (on end of a season ep play next ep with a thumbnail like play next ep with some timer like netflix)
+* TV friendly UI make it less conjusted
+* Add ublock to my backend api
+* Scrap API for ip tv, OTT content, youtube
+* Watch Youtube Movie Vdo
 - QR code link with mobile and select ur movies
-- implement ublock in server
+- advance search http://localhost:3000/search?language=ta language filter not giving me any results
 
+
+- Pre Load - If I feel like watching some movie Ill add to my list so that added movie alone can be predownloaded from torrent or any other service into my server media dir and stream it directly so that the content/streaming will be faster, suggest other way to make streaming faster without buffer
+  * Download Torrent in server and stream media alone `store the content in /media/ dir and let backend check for content in that dir`
 - fix security issues https://github.com/akilesh-io/filmingo/security
-- tmdb video preview
-- adblock in subtitle
-Shaka player:
-  - accessability TV 1st Spatial Navigation support then mobile and laptop
-  - righ top slide (vertical) in mobile increase sound and left vertical brightness
-  - Scroll back and forth horizontally should seek just like VLC control
-  - sub n audio should sync tool 
-  - subtitle download option like mx/vlc
-  - watching a movie in english suddenly if we change language to tamil it should play in tamil at the instant without loading from 1st at 00:00 
-  - Smooth video playback
-  - 4K HDR support
-- for api based streaming use https://www.vidy.st/ for now in future it might change or use multiple provider so make the code modular I will handle adding and managing all the url from one config
-- SQlite
-- use octicons for svg
-- Like netflix on top I need to have navigation it should contain (logo) on left in center (home - should be common, torrent streaming,  api streaming (vidy), Advanced
-  Search (like https://yts.pw/browse-movies, which have search by language, quality, gener, rating, year, order by  etc... but not just fetch from torrent stream from all available source) , settings)
-- instead of watch together I am changing this app to single person watch like a private OTT
-- Movie Collection / Recomendation
-- torrent streaming https://yts.pw/api and https://www.vidy.st/
-- video player with https://github.com/shaka-project/shaka-player
-- update my application theme by extracting colour code from theme/theme.jpeg and use it
-- font use manrop throught the app I have installed teh font zip in my application root move it to its dir and link with app
-- replace special characters like emoji and ★ etc with octicons svg
-- Top nav use hollow line octicons svg on selecte show it filled instead of text
-- Thumbnail be in horizontal format and on hover play its trailer shortclip/trailer etc... when its possible - if horizontal format image is  not available let it be vertical
+* Multiple free cloud storage option to store media content
+* CI for android tv using capacitor/webos/android
+* Android tv build
+* LG tv build
+
+- ~tmdb video preview~
+- ~adblock in subtitle~
+~Shaka player:~
+  - ~accessability TV 1st Spatial Navigation support then mobile and laptop~
+  - ~righ top slide (vertical) in mobile increase sound and left vertical brightness~
+  - ~Scroll back and forth horizontally should seek just like VLC control~
+  - ~sub n audio should sync tool~
+  - ~subtitle download option like mx/vlc~
+  - ~watching a movie in english suddenly if we change language to tamil it should play in tamil at the instant without loading from 1st at 00:00~
+  - ~Smooth video playback~
+  - ~4K HDR support~
+- ~for api based streaming use https://www.vidy.st/ for now in future it might change or use multiple provider so make the code modular I will handle adding and managing all the url from one config~
+- ~Use SQlite~
+- ~use octicons for svg~
+- ~Like netflix on top I need to have navigation it should contain (logo) on left in center (home - should be common, torrent streaming,  api streaming (vidy), Advanced
+  Search (like https://yts.pw/browse-movies, which have search by language, quality, gener, rating, year, order by  etc... but not just fetch from torrent stream from all available source) , settings)~
+- ~instead of watch together I am changing this app to single person watch like a private OTT~
+- ~Movie Collection / Recomendation~
+- ~torrent streaming https://yts.pw/api and https://www.vidy.st/~
+- ~video player with https://github.com/shaka-project/shaka-player~
+- ~update my application theme by extracting colour code from theme/theme.jpeg and use it~
+- ~font use manrop throught the app I have installed teh font zip in my application root move it to its dir and link with app~
+- ~replace special characters like emoji and ★ etc with octicons svg~
+- ~Top nav use hollow line octicons svg on selecte show it filled instead of text~
+- ~Thumbnail be in horizontal format and on hover play its trailer shortclip/trailer etc... when its possible - if horizontal format image is  not available let it be vertical~
+* ~Replace yarn with pnpm~
+* ~Remove unused/simple package~
 - ~delete file upload & playlogic~
 - ~Use function based coding instead of class based code~
 - ~No need room logic since my app is now like a movie streaming service, we might in future request other user to wacth with us together like a watch party~
