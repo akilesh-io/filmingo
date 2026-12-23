@@ -7,10 +7,12 @@
 // one is dropped). Downloads go to CACHE_DIR/torrents.
 //
 // Subtitle files shipped in the torrent (.srt/.vtt, e.g. YTS's Subs/ folder) are listed by
-// `subtitles()` and served as WebVTT by `serveSubtitle()`; only the one asked for downloads.
+// `subtitles()` and served as WebVTT by `serveSubtitle()`, without ad cues (lib/subtitleAds.js);
+// only the one asked for downloads.
 const path = require("node:path");
 const fs = require("node:fs");
 const { CACHE_DIR } = require("./media");
+const { removeSubtitleAds } = require("./subtitleAds");
 
 const DOWNLOAD_DIR = path.join(CACHE_DIR, "torrents");
 const METADATA_TIMEOUT_MS = 60_000;
@@ -170,9 +172,11 @@ function toVtt(bytes) {
     text = new TextDecoder("windows-1252").decode(bytes);
   }
   text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  if (text.startsWith("WEBVTT")) return text;
-  // SRT timestamps use a comma before the milliseconds.
-  return "WEBVTT\n\n" + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+  if (!text.startsWith("WEBVTT")) {
+    // SRT timestamps use a comma before the milliseconds.
+    text = "WEBVTT\n\n" + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+  }
+  return removeSubtitleAds(text);
 }
 
 async function serveSubtitle(res, { infoHash, magnet, index }) {
