@@ -44,7 +44,7 @@ export default function SeekBar({ current, duration, buffered = 0, step, onSeek,
   const pct = (s) => (duration ? `${(s / duration) * 100}%` : "0%");
 
   return (
-    <div className="flex items-center gap-3 text-sm text-white/85 md:gap-4">
+    <div className="flex items-center gap-3 text-sm font-medium text-white/80 md:gap-4">
       <span className="min-w-12 text-right tabular-nums md:w-20">{formatTime(shown)}</span>
       <div
         ref={ref}
@@ -55,18 +55,18 @@ export default function SeekBar({ current, duration, buffered = 0, step, onSeek,
         aria-valuenow={Math.round(shown)}
         aria-valuetext={formatTime(shown)}
         tabIndex={-1}
-        className="relative flex-1 cursor-pointer touch-none rounded py-3"
+        className="own-focus relative flex-1 cursor-pointer touch-none py-3"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => setDrag(null)}
       >
-        <div ref={barRef} className={`relative rounded bg-white/25 transition-[height] ${focused || drag !== null ? "h-2.5" : "h-1.5"}`}>
-          <div className="absolute inset-y-0 left-0 rounded bg-white/30" style={{ width: pct(buffered) }} />
-          <div className="absolute inset-y-0 left-0 rounded bg-accent" style={{ width: pct(shown) }} />
+        <div ref={barRef} className={`relative rounded-full bg-white/25 transition-[height] ${focused || drag !== null ? "h-2" : "h-1"}`}>
+          <div className="absolute inset-y-0 left-0 rounded-full bg-white/30" style={{ width: pct(buffered) }} />
+          <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: pct(shown) }} />
           <div
-            className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-opacity ${
-              focused || drag !== null ? "opacity-100" : "opacity-0"
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-[width,height] ${
+              focused || drag !== null ? "h-5 w-5" : "h-3 w-3"
             }`}
             style={{ left: pct(shown) }}
           />

@@ -8,7 +8,8 @@ import TvButton from "@/tv/TvButton";
 // (React only lets class components catch render errors, so the class lives in
 // react-error-boundary and this stays a function component.)
 // className adds to the fallback: page-level boundaries pass top padding to clear the nav bar.
-export default function ErrorBoundary({ label = "Couldn't load this", resetKeys, className = "", children }) {
+// `actions`: more buttons to show beside Retry (e.g. Back on a full-screen page).
+export default function ErrorBoundary({ label = "Couldn't load this", resetKeys, className = "", actions = null, children }) {
   return (
     <BaseErrorBoundary
       resetKeys={resetKeys}
@@ -24,6 +25,7 @@ export default function ErrorBoundary({ label = "Couldn't load this", resetKeys,
           >
             Retry
           </TvButton>
+          {actions}
         </div>
       )}
     >

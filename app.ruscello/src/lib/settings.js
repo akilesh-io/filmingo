@@ -6,6 +6,7 @@ const STORAGE_KEY = "filmingo.settings";
 
 export const DEFAULTS = {
   cardStyle: "poster", // "landscape" (16:9 stills) or "poster" (2:3)
+  interfaceSize: "auto", // "auto" (by screen), "standard", "large" or "larger": see lib/interfaceSize.js
   prefer4k: false, // play 2160p by default when this device can decode it
   subtitleSize: "medium", // "small", "medium" or "large"
   subtitleLanguage: "", // the last subtitle language picked in the player ("" = off)

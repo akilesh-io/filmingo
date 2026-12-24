@@ -39,28 +39,44 @@ export default function Watch() {
     );
   }
 
+  // The player has its own Back, in its controls. This one is for when there's no player:
+  // while loading, on an error, or when no version can play here.
+  const pageBack = <PageBackButton onBack={goBack} />;
   return (
     <div className="fixed inset-0 bg-black text-white">
-      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
-        <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
+      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24" actions={pageBack}>
+        <Suspense
+          fallback={
+            <>
+              {pageBack}
+              <p className="p-24 text-muted/80">Loading…</p>
+            </>
+          }
+        >
           <WatchMovie
             id={id}
             downloadId={searchParams.get("dl")}
             at={searchParams.get("t")}
             skip={searchParams.get("skip")?.split(",").filter(Boolean) ?? []}
             switchedFrom={searchParams.get("switched")}
+            onBack={goBack}
           />
         </Suspense>
       </ErrorBoundary>
-      <TvButton
-        focusKey="WATCH_BACK"
-        aria-label="Back"
-        className="fixed left-4 top-5 z-50 inline-flex items-center gap-1 rounded-full bg-black/50 p-3 hover:bg-ink-700"
-        onClick={goBack}
-      >
-        <ArrowLeftIcon size={24} />
-      </TvButton>
     </div>
+  );
+}
+
+function PageBackButton({ onBack }) {
+  return (
+    <TvButton
+      focusKey="WATCH_BACK"
+      aria-label="Back"
+      className="round-focus fixed left-4 top-5 z-50 rounded-full bg-black/50 p-3 hover:bg-ink-700"
+      onClick={onBack}
+    >
+      <ArrowLeftIcon size={24} />
+    </TvButton>
   );
 }
 
@@ -133,14 +149,19 @@ function OverlayBackButton({ onBack, onGiveRemote, playerHasRemote }) {
   );
 }
 
-function WatchMovie({ id, downloadId, at, skip, switchedFrom }) {
+function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
   const navigate = useNavigate();
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
   const requested = movie.downloads.find((d) => d.id === downloadId && d.stream && !skip.includes(d.id));
   const download = requested ?? pickDownload(movie.downloads, skip);
   if (!download) {
-    return <p className="p-24 text-xl text-muted">There's no version of {movie.title} this device can play.</p>;
+    return (
+      <>
+        <PageBackButton onBack={onBack} />
+        <p className="p-24 text-xl text-muted">There's no version of {movie.title} this device can play.</p>
+      </>
+    );
   }
 
   const save = (position, duration) =>
@@ -175,7 +196,9 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom }) {
       statusPath={download.stream.replace(/\/stream$/, "/status")}
       subtitlesPath={download.stream.replace(/\/stream$/, "/subtitles")}
       infoPath={download.stream.replace(/\/stream$/, "/info")}
-      title={`${movie.title} (${download.quality})`}
+      title={movie.title}
+      quality={download.quality}
+      onBack={onBack}
       startAt={startAt}
       onProgress={save}
       versions={versions}

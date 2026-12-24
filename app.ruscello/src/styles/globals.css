@@ -12,6 +12,10 @@
   font-display: swap;
 }
 
+/* `short:` styles apply on screens under 500px tall (a phone held sideways), where big
+   headings would push content under the nav bar. */
+@custom-variant short (@media (max-height: 500px));
+
 /* Brand tokens, named by role (components use these, never raw colours).
    The look follows classic (pre-Disney) Hotstar: dark navy surfaces, a solid header bar,
    flat solid-blue buttons with uppercase labels, white wordmark and focus, cool grey text. */
@@ -73,6 +77,24 @@
 }
 
 /* Inputs are wide: a scale-up would shift the layout around them. */
+/* The ring is for remotes and keyboards: hidden while the user is on touch or a mouse
+   (tv/inputMode.js sets data-input), and back with the first arrow key. */
+html[data-input="pointer"] [data-focused="true"] {
+  outline: none;
+  transform: none;
+}
+
+/* Round buttons (player controls, option pills) keep their round shape when focused. */
+.round-focus[data-focused="true"] {
+  border-radius: 9999px;
+}
+
+/* Elements that show focus their own way (the seek bar grows its track and handle). */
+.own-focus[data-focused="true"] {
+  outline: none;
+  transform: none;
+}
+
 input[data-focused="true"] {
   transform: none;
 }

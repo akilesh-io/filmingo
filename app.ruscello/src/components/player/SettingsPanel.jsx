@@ -14,8 +14,8 @@ const SUBTITLE_SIZES = [
 const signed = (s) => `${s > 0 ? "+" : s < 0 ? "−" : ""}${Math.abs(s).toFixed(1)} s`;
 
 // The player's settings: subtitles (track, file from the device, timing, size), sound
-// (track, timing) and version. A panel on the right; a focus boundary, so the remote stays
-// inside; Back or Close closes it.
+// (track, timing) and version. A panel on the right with Close at its top left; a focus
+// boundary, so the remote stays inside; Back or Close closes it.
 //
 // subtitles: { tracks: [{ id, label }], selected, loading, onSelect(id | ""), onLoadFile(File),
 //              delay, onDelay(seconds), size, onSize(size) }
@@ -44,66 +44,71 @@ export default function SettingsPanel({ subtitles, audio, versions, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Player settings"
-      className="absolute inset-y-0 right-0 z-30 flex w-full max-w-xl flex-col bg-ink-950/95 shadow-2xl backdrop-blur"
+      className="absolute inset-y-0 right-0 z-30 w-full max-w-md bg-ink-950/95 shadow-2xl backdrop-blur"
     >
-      {/* On phones the panel is full width: start below the page's Back button. */}
-      <div className="flex items-center justify-between px-6 pt-20 md:pt-6">
-        <h2 className="text-2xl font-semibold text-white">Settings</h2>
-      </div>
       <FocusContext.Provider value={focusKey}>
-        {/* `relative`: the offset parent, so navigation accounts for this list's scroll. */}
-        <div ref={ref} className="relative flex-1 space-y-7 overflow-y-auto px-6 pb-8 pt-4">
-          <Section title="Subtitles">
-            <Options
-              prefix="PS_SUB_"
-              items={[{ id: "", label: "Off" }, ...subtitles.tracks]}
-              selected={subtitles.selected}
-              onSelect={subtitles.onSelect}
-            />
-            <TvButton focusKey="PS_SUB_FILE" className={chip(false)} onClick={() => fileRef.current?.click()}>
-              <UploadIcon size={16} /> From this device…
+        <div ref={ref} className="flex h-full flex-col">
+          <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
+            <TvButton
+              focusKey="PS_CLOSE"
+              aria-label="Close settings"
+              className="round-focus flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"
+              onClick={onClose}
+            >
+              <XIcon size={20} />
             </TvButton>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".srt,.vtt,text/vtt,application/x-subrip"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) subtitles.onLoadFile(file);
-                e.target.value = "";
-              }}
-            />
-            {subtitles.loading && <p className="w-full text-sm text-muted">Loading the subtitle list…</p>}
-          </Section>
-
-          <Section title="Subtitle timing" hint="Later if the words come before the speech, earlier if after.">
-            <Stepper prefix="PS_SUBDELAY" value={subtitles.delay} onChange={subtitles.onDelay} steps={[1, 0.1]} format={signed} />
-          </Section>
-
-          <Section title="Subtitle size">
-            <Options prefix="PS_SIZE_" items={SUBTITLE_SIZES.map((s) => ({ id: s.value, label: s.label }))} selected={subtitles.size} onSelect={subtitles.onSize} />
-          </Section>
-
-          {audio.tracks.length > 1 && (
-            <Section title="Audio" hint="Switches at once, from where you are.">
-              <Options prefix="PS_AUDIO_" items={audio.tracks} selected={audio.tracks.find((t) => t.active)?.id} onSelect={audio.onSelect} />
+            <h2 className="text-xl font-semibold text-white">Settings</h2>
+          </div>
+          {/* `relative`: the offset parent, so navigation accounts for this list's scroll. */}
+          <div className="relative flex-1 divide-y divide-white/10 overflow-y-auto px-6">
+            <Section title="Subtitles">
+              <Options
+                prefix="PS_SUB_"
+                items={[{ id: "", label: "Off" }, ...subtitles.tracks]}
+                selected={subtitles.selected}
+                onSelect={subtitles.onSelect}
+              />
+              <TvButton focusKey="PS_SUB_FILE" className={chip(false)} onClick={() => fileRef.current?.click()}>
+                <UploadIcon size={16} /> From this device…
+              </TvButton>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".srt,.vtt,text/vtt,application/x-subrip"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) subtitles.onLoadFile(file);
+                  e.target.value = "";
+                }}
+              />
+              {subtitles.loading && <p className="w-full text-sm text-muted">Loading the subtitle list…</p>}
             </Section>
-          )}
 
-          <Section title="Audio timing" hint="If the sound comes before the picture, delay it. (Sound can't be played early.)">
-            <Stepper prefix="PS_AUDIODELAY" value={audio.delay} onChange={(v) => audio.onDelay(Math.max(0, v))} steps={[0.5, 0.1]} format={signed} min={0} />
-          </Section>
-
-          {versions.items.length > 1 && (
-            <Section title="Version" hint="Switches from where you are.">
-              <Options prefix="PS_VERSION_" items={versions.items} selected={versions.current} onSelect={versions.onSelect} />
+            <Section title="Subtitle timing" hint="Later if the words come before the speech.">
+              <Stepper prefix="PS_SUBDELAY" value={subtitles.delay} onChange={subtitles.onDelay} steps={[1, 0.1]} format={signed} />
             </Section>
-          )}
 
-          <TvButton focusKey="PS_CLOSE" className={chip(false)} onClick={onClose}>
-            <XIcon size={16} /> Close
-          </TvButton>
+            <Section title="Subtitle size">
+              <Options prefix="PS_SIZE_" items={SUBTITLE_SIZES.map((s) => ({ id: s.value, label: s.label }))} selected={subtitles.size} onSelect={subtitles.onSize} />
+            </Section>
+
+            {audio.tracks.length > 1 && (
+              <Section title="Audio" hint="Switches at once, from where you are.">
+                <Options prefix="PS_AUDIO_" items={audio.tracks} selected={audio.tracks.find((t) => t.active)?.id} onSelect={audio.onSelect} />
+              </Section>
+            )}
+
+            <Section title="Audio timing" hint="Delay the sound if it comes before the picture.">
+              <Stepper prefix="PS_AUDIODELAY" value={audio.delay} onChange={(v) => audio.onDelay(Math.max(0, v))} steps={[0.5, 0.1]} format={signed} min={0} />
+            </Section>
+
+            {versions.items.length > 1 && (
+              <Section title="Version" hint="Switches from where you are.">
+                <Options prefix="PS_VERSION_" items={versions.items} selected={versions.current} onSelect={versions.onSelect} />
+              </Section>
+            )}
+          </div>
         </div>
       </FocusContext.Provider>
     </div>
@@ -111,15 +116,15 @@ export default function SettingsPanel({ subtitles, audio, versions, onClose }) {
 }
 
 const chip = (selected) =>
-  `inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-base ${
-    selected ? "bg-accent font-semibold text-white" : "bg-ink-800 text-white/85 hover:bg-ink-700"
+  `round-focus inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm disabled:opacity-40 ${
+    selected ? "bg-accent font-semibold text-white" : "bg-white/10 text-white/90 hover:bg-white/20"
   }`;
 
 function Section({ title, hint, children }) {
   return (
-    <section>
-      <h3 className="text-sm font-semibold uppercase tracking-widest text-muted">{title}</h3>
-      {hint && <p className="mt-1 text-sm text-muted/80">{hint}</p>}
+    <section className="py-5">
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-muted">{title}</h3>
+      {hint && <p className="mt-1 text-xs text-muted/80">{hint}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>
     </section>
   );
@@ -151,15 +156,15 @@ function Stepper({ prefix, value, onChange, steps, format, min = -Infinity }) {
     <>
       {steps.map((s) => (
         <TvButton key={`-${s}`} focusKey={`${prefix}_-${s}`} className={chip(false)} disabled={value - s < min - 1e-9} onClick={() => onChange(round(value - s))}>
-          −{s} s
+          −{s}
         </TvButton>
       ))}
-      <span className="min-w-20 text-center text-lg font-semibold tabular-nums text-white" aria-live="polite">
+      <span className="min-w-16 text-center text-base font-semibold tabular-nums text-white" aria-live="polite">
         {format(value)}
       </span>
       {[...steps].reverse().map((s) => (
         <TvButton key={`+${s}`} focusKey={`${prefix}_+${s}`} className={chip(false)} onClick={() => onChange(round(value + s))}>
-          +{s} s
+          +{s}
         </TvButton>
       ))}
       <TvButton focusKey={`${prefix}_reset`} className={chip(false)} disabled={value === 0} onClick={() => onChange(0)}>

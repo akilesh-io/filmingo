@@ -1,6 +1,18 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
-import { GearIcon, MuteIcon, PauseIcon, PlayIcon, RedoIcon, ScreenFullIcon, ScreenNormalIcon, SunIcon, UndoIcon, UnmuteIcon } from "@primer/octicons-react";
+import {
+  ArrowLeftIcon,
+  GearIcon,
+  MuteIcon,
+  PauseIcon,
+  RedoIcon,
+  ScreenFullIcon,
+  ScreenNormalIcon,
+  SunIcon,
+  TriangleRightIcon,
+  UndoIcon,
+  UnmuteIcon,
+} from "@primer/octicons-react";
 import { getStreamInfo, getStreamStatus } from "@/api/catalog";
 import { formatTime, hdrSupport } from "@/lib/playback";
 import { setSetting, useSetting } from "@/lib/settings";
@@ -38,6 +50,7 @@ const languageName = (code) => {
 // Full-screen video player on Shaka Player. TV remote first, then touch and mouse.
 //
 // - `src`: a media URL (here a torrent stream: progressive MP4 with Range support).
+// - `title`, `quality` (e.g. "1080p"): shown at the top. `onBack`: the top-left Back button.
 // - `statusPath`: torrent status endpoint, shown while connecting or buffering.
 // - `subtitlesPath`: lists the subtitle files that came with it (see useSubtitles).
 // - `startAt`: seconds to resume from. `onProgress(position, duration)` is called every
@@ -61,6 +74,8 @@ export default function Player({
   subtitlesPath,
   infoPath,
   title,
+  quality,
+  onBack,
   startAt = 0,
   onProgress,
   versions,
@@ -330,7 +345,9 @@ export default function Player({
     setTime({ current: v.currentTime, duration: v.duration || 0, buffered });
   };
 
-  const controlButton = "rounded-full p-3 text-white hover:bg-ink-700";
+  const controlButton = "round-focus flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/15 md:h-12 md:w-12";
+  const tag = "rounded border border-white/30 px-1.5 py-0.5 text-xs font-semibold tracking-wider text-white/80";
+  const playButton = "round-focus flex h-14 w-14 items-center justify-center rounded-full bg-white text-ink-950 hover:bg-white/85";
 
   return (
     <div
@@ -382,45 +399,59 @@ export default function Player({
       )}
 
       <div
-        className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-black/60 transition-opacity"
+        className="absolute inset-0 transition-opacity duration-300"
         style={{ opacity: showingControls ? 1 : 0, visibility: showingControls ? "visible" : "hidden" }}
       >
-        <div className="space-y-2 px-24 pt-6">
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold text-white md:text-3xl">
-            {title}
-            {format.hdr && (
-              <span className="rounded border border-white/40 px-2 py-0.5 text-sm font-semibold tracking-wider text-white/90">{format.hdr}</span>
-            )}
-          </h1>
-          {format.hdrNote && <p className="text-sm text-muted">{format.hdrNote}</p>}
+        <div className="absolute inset-x-0 top-0 flex items-start gap-4 bg-gradient-to-b from-black/80 to-transparent px-4 pb-20 pt-4 md:px-8 md:pt-6">
+          {onBack && (
+            <TvButton focusKey="PLAYER_BACK" aria-label="Back" className={controlButton} onClick={onBack}>
+              <ArrowLeftIcon size={24} />
+            </TvButton>
+          )}
+          <div className="min-w-0 pt-1">
+            <h1 className="truncate text-xl font-semibold text-white md:text-2xl">{title}</h1>
+            <div className="mt-1.5 flex items-center gap-2">
+              {quality && <span className={tag}>{quality}</span>}
+              {format.hdr && <span className={tag}>{format.hdr}</span>}
+            </div>
+            {format.hdrNote && <p className="mt-2 text-sm text-white/70">{format.hdrNote}</p>}
+          </div>
         </div>
-        <div className="space-y-3 px-4 pb-6 md:px-8 md:pb-8">
+
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-24 md:px-8 md:pb-6">
           <SeekBar current={time.current} duration={time.duration} buffered={time.buffered} step={SKIP_SECONDS} onSeek={seekTo} onActivity={showControls} />
           <FocusContext.Provider value={focusKey}>
-            <div ref={ref} className="flex items-center justify-center gap-2 md:gap-6">
-              <TvButton focusKey="PLAYER_REWIND" aria-label={`Back ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(-SKIP_SECONDS)}>
-                <UndoIcon size={32} />
-              </TvButton>
-              <TvButton focusKey={PLAY_FOCUS_KEY} aria-label={playing ? "Pause" : "Play"} className={controlButton} onClick={togglePlay}>
-                {playing ? <PauseIcon size={56} /> : <PlayIcon size={56} />}
-              </TvButton>
-              <TvButton focusKey="PLAYER_FORWARD" aria-label={`Forward ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(SKIP_SECONDS)}>
-                <RedoIcon size={32} />
-              </TvButton>
-              <TvButton focusKey={SETTINGS_FOCUS_KEY} aria-label="Settings: subtitles, audio, version" className={controlButton} onClick={() => setPanelOpen(true)}>
-                <GearIcon size={32} />
-              </TvButton>
-              <TvButton
-                focusKey="PLAYER_FULLSCREEN"
-                aria-label={fullscreen ? "Exit full screen" : "Full screen"}
-                className={controlButton}
-                onClick={toggleFullscreen}
-              >
-                {fullscreen ? <ScreenNormalIcon size={32} /> : <ScreenFullIcon size={32} />}
-              </TvButton>
+            {/* Three columns, so play stays in the exact centre: the side columns share the rest. */}
+            <div ref={ref} className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
+              <div className="min-w-0">
+                {subtitles.error && <p className="hidden truncate pr-4 text-sm text-danger-soft md:block">{subtitles.error}</p>}
+              </div>
+              <div className="flex items-center gap-1 md:gap-4">
+                <TvButton focusKey="PLAYER_REWIND" aria-label={`Back ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(-SKIP_SECONDS)}>
+                  <UndoIcon size={24} />
+                </TvButton>
+                <TvButton focusKey={PLAY_FOCUS_KEY} aria-label={playing ? "Pause" : "Play"} className={playButton} onClick={togglePlay}>
+                  {playing ? <PauseIcon size={28} /> : <TriangleRightIcon size={40} className="ml-1" />}
+                </TvButton>
+                <TvButton focusKey="PLAYER_FORWARD" aria-label={`Forward ${SKIP_SECONDS} seconds`} className={controlButton} onClick={() => skipBy(SKIP_SECONDS)}>
+                  <RedoIcon size={24} />
+                </TvButton>
+              </div>
+              <div className="flex items-center justify-self-end gap-1 md:gap-4">
+                <TvButton focusKey={SETTINGS_FOCUS_KEY} aria-label="Settings: subtitles, audio, version" className={controlButton} onClick={() => setPanelOpen(true)}>
+                  <GearIcon size={24} />
+                </TvButton>
+                <TvButton
+                  focusKey="PLAYER_FULLSCREEN"
+                  aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+                  className={controlButton}
+                  onClick={toggleFullscreen}
+                >
+                  {fullscreen ? <ScreenNormalIcon size={24} /> : <ScreenFullIcon size={24} />}
+                </TvButton>
+              </div>
             </div>
           </FocusContext.Provider>
-          {subtitles.error && <p className="text-center text-sm text-danger-soft">{subtitles.error}</p>}
         </div>
       </div>
 

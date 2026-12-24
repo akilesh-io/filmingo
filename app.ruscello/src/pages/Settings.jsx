@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { CheckCircleFillIcon } from "@primer/octicons-react";
+import { interfaceZoom, useInterfaceZoom } from "@/lib/interfaceSize";
 import { deviceCapabilities } from "@/lib/playback";
 import { setSetting, useSetting } from "@/lib/settings";
 import { FocusContext, setFocus } from "@/tv/navigation";
@@ -10,6 +11,16 @@ import useBackKey from "@/tv/useBackKey";
 const CARD_STYLES = [
   { value: "landscape", label: "Landscape thumbnails", hint: "16:9 stills, with the trailer on focus" },
   { value: "poster", label: "Vertical posters", hint: "2:3 posters" },
+];
+
+const percent = (zoom) => `${Math.round(zoom * 100)}%`;
+
+// The "auto" hint says what auto picks on this screen.
+const interfaceSizes = (autoZoom) => [
+  { value: "auto", label: "Auto", hint: `Bigger on TVs and very large screens. Here: ${percent(autoZoom)}` },
+  { value: "standard", label: "Standard", hint: "100%" },
+  { value: "large", label: "Large", hint: "125%: for a TV across the room" },
+  { value: "larger", label: "Larger", hint: "150%" },
 ];
 
 // Value as a string for the option tiles ("true"/"false" for booleans).
@@ -24,6 +35,9 @@ export default function Settings() {
   useBackKey(() => navigate("/"));
   const cardStyle = useSetting("cardStyle");
   const prefer4k = useSetting("prefer4k");
+  const interfaceSize = useSetting("interfaceSize");
+  useInterfaceZoom(); // re-render on resize, so the auto hint stays right
+  const autoZoom = interfaceZoom("auto", window.innerWidth);
   const caps = deviceCapabilities();
 
   // Start on the current choice.
@@ -34,7 +48,7 @@ export default function Settings() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-ink-950 px-6 pb-16 pt-28 text-white md:px-12">
+    <div className="min-h-[calc(100vh/var(--ui-zoom,1))] bg-ink-950 px-6 pb-16 pt-28 text-white md:px-12">
       <h1 className="text-3xl font-bold md:text-4xl">Settings</h1>
       <p className="mt-2 text-muted">Saved on this device.</p>
 
@@ -50,6 +64,16 @@ export default function Settings() {
           options={CARD_STYLES}
           value={cardStyle}
           onChange={(v) => setSetting("cardStyle", v)}
+        />
+
+        <h3 className="mt-10 text-xl font-semibold">Interface size</h3>
+        <p className="mt-1 text-muted">How big text, buttons and cards are drawn. The player keeps its own size.</p>
+        <OptionGroup
+          name="interfaceSize"
+          label="Interface size"
+          options={interfaceSizes(autoZoom)}
+          value={interfaceSize}
+          onChange={(v) => setSetting("interfaceSize", v)}
         />
       </section>
 
@@ -97,7 +121,7 @@ function Option({ name, option, selected, onSelect }) {
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={`flex w-64 flex-col gap-4 rounded-lg border-2 p-5 text-left transition-colors ${
+      className={`flex w-full flex-col gap-4 rounded-lg border-2 p-5 text-left transition-colors sm:w-64 ${
         selected ? "border-accent bg-accent/10" : "border-transparent bg-ink-800 hover:bg-ink-700"
       }`}
     >

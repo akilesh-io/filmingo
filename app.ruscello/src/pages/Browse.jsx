@@ -37,7 +37,7 @@ export default function Browse({ source = "" }) {
   });
 
   return (
-    <div ref={rootRef} className="min-h-screen bg-ink-950 pb-16 text-white">
+    <div ref={rootRef} className="min-h-[calc(100vh/var(--ui-zoom,1))] bg-ink-950 pb-16 text-white">
       <ErrorBoundary label="Couldn't load this page" resetKeys={[source]} className="pt-28">
         <Suspense
           fallback={

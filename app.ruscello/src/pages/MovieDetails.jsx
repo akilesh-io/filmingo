@@ -29,9 +29,9 @@ export default function MovieDetails() {
   }, [id]);
 
   return (
-    <div className="min-h-screen bg-ink-950 pb-16 text-white">
+    <div className="min-h-[calc(100vh/var(--ui-zoom,1))] bg-ink-950 pb-16 text-white">
       <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-28">
-        <Suspense fallback={<div className="h-[70vh] animate-pulse bg-ink-900" aria-busy="true" />}>
+        <Suspense fallback={<div className="h-[calc(70vh/var(--ui-zoom,1))] animate-pulse bg-ink-900" aria-busy="true" />}>
           <Details id={id} onBack={goBack} />
         </Suspense>
       </ErrorBoundary>

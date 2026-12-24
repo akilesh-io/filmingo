@@ -46,7 +46,7 @@ export default function Search() {
   };
 
   return (
-    <div className="min-h-screen space-y-6 bg-ink-950 px-6 pb-16 pt-28 text-white md:px-12">
+    <div className="min-h-[calc(100vh/var(--ui-zoom,1))] space-y-6 bg-ink-950 px-6 pb-16 pt-28 text-white md:px-12">
       <h1 className="text-3xl font-bold">
         Advanced search
         {filters.q && <span className="font-normal text-muted/80"> for “{filters.q}”</span>}

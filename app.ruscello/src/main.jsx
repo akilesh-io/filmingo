@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import "./styles/globals.css";
+import { trackInputMode } from "@/tv/inputMode";
 import { initNavigation } from "@/tv/navigation";
 
 initNavigation();
+trackInputMode();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

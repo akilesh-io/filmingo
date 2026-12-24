@@ -67,7 +67,7 @@ function OptionsDialog({ name, label, value, options, onPick, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-8" role="dialog" aria-modal="true" aria-label={label}>
-      <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-xl border border-white/10 bg-ink-900 p-6 shadow-2xl">
+      <div className="flex max-h-[calc(85vh/var(--ui-zoom,1))] w-full max-w-4xl flex-col rounded-xl border border-white/10 bg-ink-900 p-6 shadow-2xl">
         <h2 className="pb-4 text-2xl font-semibold text-white">{label}</h2>
         <FocusContext.Provider value={focusKey}>
           {/* `relative` makes this the options' offset parent, so navigation accounts for its scroll. */}
