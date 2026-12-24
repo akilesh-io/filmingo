@@ -4,6 +4,7 @@ import { FocusContext } from "@/tv/navigation";
 import useTvFocusable from "@/tv/useTvFocusable";
 import { useSetting } from "@/lib/settings";
 import MovieCard from "./MovieCard";
+import useDragToScroll from "./useDragToScroll";
 import { CARD_HEIGHTS } from "./styles";
 
 // A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container:
@@ -15,6 +16,7 @@ export function MovieRowView(props) {
 
 function RowContent({ rowKey, title, movies, onSelect }) {
   const { ref, focusKey } = useTvFocusable({ focusKey: `ROW_${rowKey}`, saveLastFocusedChild: true });
+  useDragToScroll(ref);
 
   return (
     <section className="space-y-1">
@@ -22,8 +24,8 @@ function RowContent({ rowKey, title, movies, onSelect }) {
       <FocusContext.Provider value={focusKey}>
         {/* `relative` makes this the cards' offset parent, so navigation accounts for its scroll.
             py-6: room for a card growing 10% on hover or focus, with its focus ring; scroll-px keeps
-            that room at the sides when a card is scrolled into view. */}
-        <div ref={ref} className="no-scrollbar relative flex scroll-px-6 gap-3 overflow-x-auto px-6 py-6 md:scroll-px-12 md:px-12">
+            that room at the sides when a card is scrolled into view. A mouse can drag it sideways. */}
+        <div ref={ref} className="no-scrollbar relative flex scroll-px-6 gap-3 overflow-x-auto px-6 py-6 select-none data-[dragging=true]:cursor-grabbing md:scroll-px-12 md:px-12">
           {movies.map((movie) => (
             <MovieCard
               key={movie.id}
