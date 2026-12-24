@@ -13,7 +13,9 @@ import useTvFocusable from "@/tv/useTvFocusable";
 
 // /watch/:id?dl=<downloadId>[&t=<seconds>]: stream a movie's torrent. Without `dl` (or if
 // it's unknown) the best version this device can play is picked. `t` starts at that time
-// (switching version in the player keeps the position this way).
+// (switching version in the player keeps the position this way). When a version turns out
+// not to play here (e.g. 4K HEVC in MKV on a desktop browser), the next one starts instead:
+// `skip` lists the versions that failed, `switched` the quality that did (for a notice).
 // /watch/:id?stream=<playerId>: play it online in that embed player (API streaming).
 // Both resume from saved progress.
 export default function Watch() {
@@ -41,7 +43,13 @@ export default function Watch() {
     <div className="fixed inset-0 bg-black text-white">
       <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
         <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
-          <WatchMovie id={id} downloadId={searchParams.get("dl")} at={searchParams.get("t")} />
+          <WatchMovie
+            id={id}
+            downloadId={searchParams.get("dl")}
+            at={searchParams.get("t")}
+            skip={searchParams.get("skip")?.split(",").filter(Boolean) ?? []}
+            switchedFrom={searchParams.get("switched")}
+          />
         </Suspense>
       </ErrorBoundary>
       <TvButton
@@ -125,11 +133,12 @@ function OverlayBackButton({ onBack, onGiveRemote, playerHasRemote }) {
   );
 }
 
-function WatchMovie({ id, downloadId, at }) {
+function WatchMovie({ id, downloadId, at, skip, switchedFrom }) {
   const navigate = useNavigate();
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
-  const download = movie.downloads.find((d) => d.id === downloadId && d.stream) ?? pickDownload(movie.downloads);
+  const requested = movie.downloads.find((d) => d.id === downloadId && d.stream && !skip.includes(d.id));
+  const download = requested ?? pickDownload(movie.downloads, skip);
   if (!download) {
     return <p className="p-24 text-xl text-muted">There's no version of {movie.title} this device can play.</p>;
   }
@@ -141,11 +150,23 @@ function WatchMovie({ id, downloadId, at }) {
 
   const startAt = at !== null && Number.isFinite(Number(at)) ? Number(at) : (progress?.position ?? 0);
   const versions = {
-    items: movie.downloads.filter(canPlay).map((d) => ({ id: d.id, label: `${d.quality} ${d.kind}` })),
+    items: movie.downloads.filter((d) => canPlay(d) && !skip.includes(d.id)).map((d) => ({ id: d.id, label: `${d.quality} ${d.kind}` })),
     current: download.id,
     // Replace, not push: Back still leaves the player.
     onSelect: (dl, position) => navigate(`/watch/${movie.id}?dl=${dl}&t=${Math.floor(position)}`, { replace: true }),
   };
+
+  // This version's format can't play here: move on to the next best one, from the same
+  // moment. Returns false when there's none left (the player then shows the error).
+  const playNextVersion = (position) => {
+    const failed = [...skip, download.id];
+    const next = pickDownload(movie.downloads, failed);
+    if (!next) return false;
+    const params = new URLSearchParams({ dl: next.id, t: String(Math.floor(position)), skip: failed.join(","), switched: download.quality });
+    navigate(`/watch/${movie.id}?${params}`, { replace: true });
+    return true;
+  };
+  const notice = switchedFrom ? `Playing ${download.quality}: this device can't play the ${switchedFrom} version.` : null;
 
   return (
     <Player
@@ -153,10 +174,13 @@ function WatchMovie({ id, downloadId, at }) {
       src={mediaUrl(download.stream)}
       statusPath={download.stream.replace(/\/stream$/, "/status")}
       subtitlesPath={download.stream.replace(/\/stream$/, "/subtitles")}
+      infoPath={download.stream.replace(/\/stream$/, "/info")}
       title={`${movie.title} (${download.quality})`}
       startAt={startAt}
       onProgress={save}
       versions={versions}
+      onUnplayable={playNextVersion}
+      notice={notice}
     />
   );
 }

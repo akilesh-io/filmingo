@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
 import { GearIcon, MuteIcon, PauseIcon, PlayIcon, RedoIcon, ScreenFullIcon, ScreenNormalIcon, SunIcon, UndoIcon, UnmuteIcon } from "@primer/octicons-react";
-import { getStreamStatus } from "@/api/catalog";
-import { formatTime } from "@/lib/playback";
+import { getStreamInfo, getStreamStatus } from "@/api/catalog";
+import { formatTime, hdrSupport } from "@/lib/playback";
 import { setSetting, useSetting } from "@/lib/settings";
 import { cuesAt } from "@/lib/subtitles";
 import { FocusContext, pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
@@ -22,6 +22,7 @@ const SKIP_SECONDS = 10;
 const SAVE_EVERY_MS = 15_000;
 const STATUS_EVERY_MS = 2000;
 const SUBTITLE_SIZES = { small: "text-xl md:text-2xl", medium: "text-2xl md:text-4xl", large: "text-3xl md:text-5xl" };
+const NOTICE_MS = 10_000;
 
 shaka.polyfill.installAll();
 const SUPPORTED = shaka.Player.isBrowserSupported();
@@ -43,12 +44,29 @@ const languageName = (code) => {
 //   SAVE_EVERY_MS while playing, on pause, on end and on unmount.
 // - `versions`: { items: [{ id, label }], current, onSelect(id, position) }, other versions
 //   to switch to from the current position.
+// - `infoPath`: the stream's format (see getStreamInfo). An HDR stream gets a badge by the
+//   title (e.g. "HDR10"), with a note when it will show as SDR on this device.
+// - `onUnplayable(position)`: called when this device can't play the format (e.g. HEVC in
+//   MKV on a desktop browser); returns true if it switched to another version, else the
+//   error shows. `notice`: a message to show for a while (e.g. why the version changed).
 //
 // Remote: Enter/OK presses the focused control; Space and media keys control playback; the
 // timeline takes left/right to seek. With the controls hidden, left/right skip and any other
 // key shows the controls. Settings (subtitles, timing, audio, version) is a side panel.
 // Touch and trackpad: see useGestures.
-export default function Player({ src, mimeType = "video/mp4", statusPath, subtitlesPath, title, startAt = 0, onProgress, versions }) {
+export default function Player({
+  src,
+  mimeType = "video/mp4",
+  statusPath,
+  subtitlesPath,
+  infoPath,
+  title,
+  startAt = 0,
+  onProgress,
+  versions,
+  onUnplayable,
+  notice,
+}) {
   const videoRef = useRef(null);
   const rootRef = useRef(null);
   const shakaRef = useRef(null);
@@ -68,6 +86,8 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
   const [audioDelay, setAudioDelay] = useState(0);
   const subtitleSize = useSetting("subtitleSize");
   const subtitles = useSubtitles(subtitlesPath);
+  const format = useVideoFormat(infoPath);
+  const [showNotice, setShowNotice] = useState(Boolean(notice));
   useAudioDelay(videoRef, audioDelay);
   const { ref, focusKey } = useTvFocusable({
     focusKey: "PLAYER_CONTROLS",
@@ -83,6 +103,14 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
     if (v && started && Number.isFinite(v.duration) && v.currentTime > 0) onProgress?.(v.currentTime, v.duration);
   };
   const reportProgress = useEffectEvent(report); // the same, for effects (always the latest props)
+  // Hand an unplayable format to the page, which may switch to another version.
+  const switchAway = useEffectEvent((position) => onUnplayable?.(position) === true);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setShowNotice(false), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // Shaka: attach to the <video>, load the stream, destroy on change/unmount.
   useEffect(() => {
@@ -93,8 +121,18 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
     let cancelled = false;
     const fail = (err) => {
       if (cancelled || err?.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+      if (isUnsupportedFormat(err, v) && switchAway(v.currentTime || startAt)) return;
       setError(describeError(err, v));
     };
+    // A browser that can read the file but not decode its video (e.g. desktop Chrome with
+    // 4K HEVC in MKV) raises no error: it plays the sound alone, with no picture.
+    const checkHasPicture = () => {
+      if (cancelled || v.videoWidth > 0) return;
+      if (switchAway(v.currentTime || startAt)) return;
+      v.pause();
+      setError("This device can't decode this version's video. Go back and pick another quality.");
+    };
+    v.addEventListener("loadedmetadata", checkHasPicture);
     // Audio tracks (several only in multi-language files): switching keeps the position.
     const readTracks = () => {
       if (cancelled) return;
@@ -117,6 +155,7 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
     })().catch(fail);
     return () => {
       cancelled = true;
+      v.removeEventListener("loadedmetadata", checkHasPicture);
       shakaRef.current = null;
       player.destroy();
     };
@@ -333,6 +372,9 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
       <SubtitleOverlay videoRef={videoRef} cues={subtitles.cues} delay={subtitleDelay} size={SUBTITLE_SIZES[subtitleSize] ?? SUBTITLE_SIZES.medium} raised={showingControls} />
       {waiting && <Connecting status={status} started={started} />}
       {gestures.indicator && <GestureIndicator indicator={gestures.indicator} />}
+      {notice && showNotice && (
+        <p className="absolute right-8 top-6 z-10 max-w-md rounded bg-black/70 px-4 py-3 text-sm text-fg">{notice}</p>
+      )}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-8 text-center">
           <p className="max-w-xl text-xl text-danger-soft">{error}</p>
@@ -343,7 +385,15 @@ export default function Player({ src, mimeType = "video/mp4", statusPath, subtit
         className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-black/60 transition-opacity"
         style={{ opacity: showingControls ? 1 : 0, visibility: showingControls ? "visible" : "hidden" }}
       >
-        <h1 className="px-24 pt-6 text-2xl font-semibold text-white md:text-3xl">{title}</h1>
+        <div className="space-y-2 px-24 pt-6">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold text-white md:text-3xl">
+            {title}
+            {format.hdr && (
+              <span className="rounded border border-white/40 px-2 py-0.5 text-sm font-semibold tracking-wider text-white/90">{format.hdr}</span>
+            )}
+          </h1>
+          {format.hdrNote && <p className="text-sm text-muted">{format.hdrNote}</p>}
+        </div>
         <div className="space-y-3 px-4 pb-6 md:px-8 md:pb-8">
           <SeekBar current={time.current} duration={time.duration} buffered={time.buffered} step={SKIP_SECONDS} onSeek={seekTo} onActivity={showControls} />
           <FocusContext.Provider value={focusKey}>
@@ -476,11 +526,40 @@ function Connecting({ status, started }) {
   );
 }
 
-function describeError(err, video) {
+// The stream's HDR format for the title badge, and a note when it can't be seen here.
+// { hdr: "HDR10" | … | null, hdrNote: string | null }
+function useVideoFormat(infoPath) {
+  const [format, setFormat] = useState({ hdr: null, hdrNote: null });
+  useEffect(() => {
+    if (!infoPath) return;
+    let cancelled = false;
+    (async () => {
+      const info = await getStreamInfo(infoPath).catch(() => null);
+      if (!info?.hdr || cancelled) return;
+      const support = await hdrSupport();
+      let hdrNote = null;
+      if (!support.decode) hdrNote = `This device can't decode ${info.hdr}: it plays in standard range (SDR).`;
+      else if (!support.screen) hdrNote = `${info.hdr} shows in standard range (SDR) on this screen.`;
+      if (!cancelled) setFormat({ hdr: info.hdr, hdrNote });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [infoPath]);
+  return format;
+}
+
+// The browser can't play this container or codec at all (not a network problem): Shaka says
+// so up front, or the <video> fails with "not supported" or a decode error.
+function isUnsupportedFormat(err, video) {
+  if (err?.code === shaka.util.Error.Code.CONTENT_UNSUPPORTED_BY_BROWSER) return true;
   const mediaError = video?.error?.code;
-  if (mediaError === 4 /* MEDIA_ERR_SRC_NOT_SUPPORTED */ || mediaError === 3 /* DECODE */) {
-    return "This device can't play this version. Go back and pick another quality.";
-  }
+  return mediaError === 4 /* MEDIA_ERR_SRC_NOT_SUPPORTED */ || mediaError === 3 /* DECODE */;
+}
+
+function describeError(err, video) {
+  if (isUnsupportedFormat(err, video)) return "This device can't play this version. Go back and pick another quality.";
+  const mediaError = video?.error?.code;
   if (mediaError === 2 /* NETWORK */) return "The stream stopped: no peers are sending data right now. Try again later or pick another version.";
   return `Playback failed${err?.code ? ` (Shaka error ${err.code})` : err?.message ? `: ${err.message}` : ""}.`;
 }

@@ -13,6 +13,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { CACHE_DIR } = require("./media");
 const { removeSubtitleAds } = require("./subtitleAds");
+const { readMediaInfo } = require("./mediaInfo");
 
 const DOWNLOAD_DIR = path.join(CACHE_DIR, "torrents");
 const METADATA_TIMEOUT_MS = 60_000;
@@ -23,6 +24,9 @@ const SUBTITLE_TYPES = new Set([".srt", ".vtt"]);
 const MAX_SUBTITLE_BYTES = 5 * 1024 * 1024;
 // After a seek, fetch this much ahead of the read position first.
 const CRITICAL_BYTES = 24 * 1024 * 1024;
+// How much of the video's start mediaInfo() reads: the container header and first frames.
+const MEDIA_INFO_BYTES = 4 * 1024 * 1024;
+const MEDIA_INFO_CACHE_SIZE = 200;
 
 const notFound = (message) => Object.assign(new Error(message), { status: 404 });
 const timedOut = (message) => Object.assign(new Error(message), { status: 504 });
@@ -191,6 +195,30 @@ async function serveSubtitle(res, { infoHash, magnet, index }) {
   res.set({ "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "public, max-age=86400" }).send(toVtt(bytes));
 }
 
+// What the video is (container, codec, size, bit depth, HDR format; see lib/mediaInfo.js),
+// from its first MEDIA_INFO_BYTES. Remembered per torrent, also after the torrent is removed.
+const mediaInfoCache = new Map(); // infoHash -> Promise<info>
+
+function mediaInfo(infoHash, magnet) {
+  infoHash = infoHash.toLowerCase();
+  if (!mediaInfoCache.has(infoHash)) {
+    const pending = readVideoStart(infoHash, magnet).then(readMediaInfo);
+    pending.catch(() => mediaInfoCache.delete(infoHash)); // try again next time
+    mediaInfoCache.set(infoHash, pending);
+    if (mediaInfoCache.size > MEDIA_INFO_CACHE_SIZE) mediaInfoCache.delete(mediaInfoCache.keys().next().value);
+  }
+  return mediaInfoCache.get(infoHash);
+}
+
+async function readVideoStart(infoHash, magnet) {
+  const { entry, file } = await open(infoHash, magnet);
+  entry.lastUsed = Date.now();
+  const end = Math.min(file.length, MEDIA_INFO_BYTES) - 1;
+  const chunks = [];
+  for await (const chunk of file.createReadStream({ start: 0, end })) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
 // Progress for the player's buffering screen. null if the torrent isn't active.
 function status(infoHash) {
   const entry = active.get(infoHash.toLowerCase());
@@ -222,4 +250,4 @@ async function close() {
   fs.rmSync(DOWNLOAD_DIR, { recursive: true, force: true });
 }
 
-module.exports = { serve, status, subtitles, serveSubtitle, close };
+module.exports = { serve, status, subtitles, serveSubtitle, mediaInfo, close };

@@ -84,6 +84,14 @@ export async function getStreamStatus(statusPath) {
   return res.ok ? res.json() : null;
 }
 
+// What a stream's video is: { container, codec, width, height, bitDepth, hdr }, with `hdr`
+// "Dolby Vision" | "HDR10+" | "HDR10" | "HLG" | null. Read from the file once it downloads.
+export async function getStreamInfo(infoPath) {
+  const res = await fetch(API_URL + infoPath);
+  if (!res.ok) throw new Error(`Couldn't read the video's format (${res.status})`);
+  return res.json();
+}
+
 // Subtitle files in a download's torrent: { items: [{ id, label, language, file }] }, and one
 // file's WebVTT text. Plain fetches: the player loads them in effects, not with use().
 export async function getSubtitles(subtitlesPath) {

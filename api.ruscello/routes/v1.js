@@ -17,6 +17,9 @@
 //   GET /api/v1/movies/:id/downloads/:dl.torrent  the .torrent file
 //   GET /api/v1/movies/:id/downloads/:dl/stream   the video, streamed from the torrent (Range)
 //   GET /api/v1/movies/:id/downloads/:dl/status   { ready, peers, downloadSpeed, downloaded, size }
+//   GET /api/v1/movies/:id/downloads/:dl/info     { container, codec, width, height, bitDepth,
+//                                                 hdr }: what the video file is (HDR format
+//                                                 "Dolby Vision" | "HDR10+" | "HDR10" | "HLG" | null)
 //   GET /api/v1/movies/:id/downloads/:dl/subtitles  { items: [{ id, label, language, file }] }:
 //                                                 subtitle files in the torrent
 //   GET /api/v1/movies/:id/downloads/:dl/subtitles/:n.vtt  one of them, as WebVTT
@@ -269,6 +272,12 @@ router.get("/movies/:id/downloads/:dl/stream", async (req, res) => {
 router.get("/movies/:id/downloads/:dl/status", async (req, res) => {
   const { infoHash } = await findDownload(req.params.id, req.params.dl);
   res.set("Cache-Control", "no-store").json(torrents.status(infoHash) ?? { ready: false, peers: 0, downloadSpeed: 0, downloaded: 0, size: null });
+});
+
+router.get("/movies/:id/downloads/:dl/info", async (req, res) => {
+  const { download, infoHash } = await findDownload(req.params.id, req.params.dl);
+  // A file never changes: browsers may keep this for a day.
+  res.set("Cache-Control", "public, max-age=86400").json(await torrents.mediaInfo(infoHash, download.magnet));
 });
 
 router.get("/movies/:id/downloads/:dl/subtitles", async (req, res) => {
