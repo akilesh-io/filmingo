@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
 import {
   ArrowLeftIcon,
+  BroadcastIcon,
   DeviceMobileIcon,
   GearIcon,
   MuteIcon,
@@ -28,6 +29,7 @@ import SeekBar from "./SeekBar";
 import SettingsPanel from "./SettingsPanel";
 import UpNextCard from "./UpNextCard";
 import useAudioDelay from "./useAudioDelay";
+import useCasting from "./useCasting";
 import useGestures from "./useGestures";
 import useScreenRotation from "./useScreenRotation";
 import useSubtitles from "./useSubtitles";
@@ -121,6 +123,8 @@ export default function Player({
   const subtitles = useSubtitles(subtitlesPath);
   const format = useVideoFormat(infoPath);
   const rotation = useScreenRotation(rootRef);
+  const casting = useCasting(videoRef);
+  const castingToTv = casting.state !== "disconnected";
   const [showNotice, setShowNotice] = useState(Boolean(notice));
   useAudioDelay(videoRef, audioDelay);
   const { ref, focusKey } = useTvFocusable({
@@ -130,7 +134,8 @@ export default function Player({
   });
 
   // The Up next card keeps the controls up, so navigation runs and the remote reaches it.
-  const showingControls = controlsVisible || Boolean(error) || panelOpen || showingUpNext;
+  // While casting, the picture is on the TV: the controls stay up, as the remote for it.
+  const showingControls = controlsVisible || Boolean(error) || panelOpen || showingUpNext || castingToTv;
   const video = () => videoRef.current;
 
   const report = () => {
@@ -447,6 +452,7 @@ export default function Player({
       <SubtitleOverlay videoRef={videoRef} cues={subtitles.cues} delay={subtitleDelay} size={SUBTITLE_SIZES[subtitleSize] ?? SUBTITLE_SIZES.medium} raised={showingControls} />
       {waiting && <Connecting status={status} started={started} />}
       {gestures.indicator && <GestureIndicator indicator={gestures.indicator} />}
+      {castingToTv && <CastingMessage connecting={casting.state === "connecting"} />}
       {notice && showNotice && (
         <p className="absolute right-8 top-6 z-10 max-w-md rounded bg-black/70 px-4 py-3 text-sm text-fg">{notice}</p>
       )}
@@ -474,6 +480,17 @@ export default function Player({
             </div>
             {format.hdrNote && <p className="mt-2 text-sm text-white/70">{format.hdrNote}</p>}
           </div>
+          {/* Top right, as in most video apps. Only when a TV to cast to is on the network (or while casting). */}
+          {(casting.available || castingToTv) && (
+            <TvButton
+              focusKey="PLAYER_CAST"
+              aria-label={castingToTv ? "Casting: change device or stop" : "Cast to a TV"}
+              className={`${controlButton} ml-auto shrink-0`}
+              onClick={casting.chooseDevice}
+            >
+              <BroadcastIcon size={24} className={castingToTv ? "text-accent" : undefined} />
+            </TvButton>
+          )}
         </div>
 
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-4 pb-4 pt-24 md:px-8 md:pb-6">
@@ -598,6 +615,17 @@ function SubtitleOverlay({ videoRef, cues, delay, size, raised }) {
           {text}
         </p>
       ))}
+    </div>
+  );
+}
+
+// Shown over the (empty) picture while the video plays on a TV.
+function CastingMessage({ connecting }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black text-white/85">
+      <BroadcastIcon size={48} className="text-accent" />
+      <p className="text-xl">{connecting ? "Connecting to your TV…" : "Playing on your TV"}</p>
+      <p className="text-sm text-muted/80">Subtitles and audio timing stay on this device.</p>
     </div>
   );
 }
