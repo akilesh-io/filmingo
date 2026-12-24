@@ -15,6 +15,9 @@ import {
 } from "@primer/octicons-react";
 import { FocusContext } from "@/tv/navigation";
 import TvTextInput from "@/tv/TvTextInput";
+import SearchSuggestions from "@/components/SearchSuggestions";
+import { useSearchSuggestions } from "@/lib/searchSuggestions";
+import { useOpenMovie } from "@/lib/movieDrawer";
 import useTvFocusable from "@/tv/useTvFocusable";
 
 const NAV_FOCUS_KEY = "NAV";
@@ -35,6 +38,8 @@ const SECTIONS = [
 // On phones (below md) the sections move to a tab bar fixed at the bottom of the screen;
 // it is the same <nav>, only positioned differently, so remote navigation is unchanged.
 // Quick search opens Advanced search with the query (keeping its filters if already there).
+// While typing, a drop-down suggests matching movies (SearchSuggestions): Up/Down pick one,
+// Enter opens it in the movie drawer (or, with none picked, opens Advanced search).
 export default function NavBar() {
   const { pathname } = useLocation();
   // Moving up into the bar lands on the current section (not the last item used there).
@@ -58,6 +63,39 @@ export default function NavBar() {
     setText(query);
   }
 
+  // The suggestions show while the box is being typed in (it has DOM focus).
+  const [typing, setTyping] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
+  const suggestions = useSearchSuggestions(text);
+  const showSuggestions = typing && suggestions.status !== "idle";
+  const openMovie = useOpenMovie();
+  const suggestionRows = suggestions.movies.length > 0 ? suggestions.movies.length + 1 : 0; // + "See all results"
+
+  const stopTyping = () => document.activeElement?.blur();
+  const openSuggestion = (movie) => {
+    stopTyping();
+    openMovie(movie);
+  };
+  const seeAllResults = () => {
+    stopTyping();
+    submit(text);
+  };
+
+  const onSearchKeyDown = (e) => {
+    if (!showSuggestions || suggestionRows === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlighted((row) => Math.min(row + 1, suggestionRows - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlighted((row) => Math.max(row - 1, -1)); // -1: back to the text
+    } else if (e.key === "Enter" && highlighted >= 0) {
+      e.preventDefault();
+      if (highlighted < suggestions.movies.length) openSuggestion(suggestions.movies[highlighted]);
+      else seeAllResults();
+    }
+  };
+
   const submit = (value) => {
     const params = new URLSearchParams(onSearchPage ? searchParams : undefined);
     if (value.trim()) params.set("q", value.trim());
@@ -80,19 +118,47 @@ export default function NavBar() {
               <NavItem key={s.to} {...s} />
             ))}
           </nav>
-          <label className="relative flex items-center justify-self-end">
-            <SearchIcon size={20} className="pointer-events-none absolute left-3 text-muted/80" />
-            <TvTextInput
-              focusKey={NAV_SEARCH_FOCUS_KEY}
-              type="search"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Search movies"
-              aria-label="Search movies"
-              className="h-10 w-44 rounded border border-transparent bg-white/10 pl-10 pr-3 text-white placeholder:text-muted/70 sm:w-56 md:h-11 md:w-48 xl:w-72"
-              onSubmit={submit}
-            />
-          </label>
+          <div className="relative justify-self-end">
+            <label className="relative flex items-center">
+              <SearchIcon size={20} className="pointer-events-none absolute left-3 text-muted/80" />
+              <TvTextInput
+                focusKey={NAV_SEARCH_FOCUS_KEY}
+                type="search"
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setHighlighted(-1);
+                }}
+                onFocus={() => setTyping(true)}
+                onBlur={() => {
+                  setTyping(false);
+                  setHighlighted(-1);
+                }}
+                onKeyDown={onSearchKeyDown}
+                placeholder="Search movies"
+                aria-label="Search movies"
+                role="combobox"
+                aria-expanded={showSuggestions}
+                aria-controls="search-suggestions"
+                aria-activedescendant={showSuggestions && highlighted >= 0 ? `search-suggestions-${highlighted}` : undefined}
+                autoComplete="off"
+                // While typing, the box widens as far as the bar has room (never pushing the
+                // sections aside), and the suggestions below take its width.
+                className="h-10 w-44 rounded border border-transparent bg-white/10 pl-10 pr-3 text-white transition-[width] duration-200 placeholder:text-muted/70 focus:w-60 sm:w-56 sm:focus:w-80 md:h-11 md:w-48 md:focus:w-48 lg:focus:w-60 xl:w-72 xl:focus:w-80 2xl:focus:w-96"
+                onSubmit={submit}
+              />
+            </label>
+            {showSuggestions && (
+              <SearchSuggestions
+                id="search-suggestions"
+                query={text.trim()}
+                {...suggestions}
+                highlighted={highlighted}
+                onPick={openSuggestion}
+                onSeeAll={seeAllResults}
+              />
+            )}
+          </div>
         </div>
       </FocusContext.Provider>
     </header>
