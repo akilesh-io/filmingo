@@ -1,0 +1,23 @@
+diff --git a/lib/client/http-tracker.js b/lib/client/http-tracker.js
+index 43464e8eb2690965031e9899ea26668280f2753d..4a22508847f40b1e7cd24da2dfe24b1710773273 100644
+--- a/lib/client/http-tracker.js
++++ b/lib/client/http-tracker.js
+@@ -156,7 +156,17 @@ class HTTPTracker extends Tracker {
+     } catch (err) {
+       if (err) return cb(err)
+     }
+-    let data = new Uint8Array(await res.arrayBuffer())
++    // Filmingo patch: destroying the tracker aborts the request, also while its body is
++    // being read. Unguarded, that rejection escaped this async function and crashed the
++    // process (nothing awaits _request).
++    let data
++    try {
++      data = new Uint8Array(await res.arrayBuffer())
++    } catch (err) {
++      if (this.destroyed) return
++      cleanup()
++      return cb(err)
++    }
+     cleanup()
+     if (this.destroyed) return
+ 

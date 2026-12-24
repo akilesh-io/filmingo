@@ -32,7 +32,7 @@ const notFound = (message) => Object.assign(new Error(message), { status: 404 })
 const timedOut = (message) => Object.assign(new Error(message), { status: 504 });
 
 let clientPromise = null;
-// infoHash -> { torrent, ready: Promise<file>, lastUsed, streams }
+// infoHash -> { torrent (null until added), ready: Promise<file>, file, lastUsed, streams }
 const active = new Map();
 
 // webtorrent is ESM with top-level await, so it can't be require()d: load it on first use.
@@ -59,7 +59,8 @@ function remove(infoHash) {
   const entry = active.get(infoHash);
   if (!entry) return;
   active.delete(infoHash);
-  entry.torrent.destroy({ destroyStore: true });
+  // Still being added: addTorrent() destroys it once it's there.
+  entry.torrent?.destroy({ destroyStore: true });
 }
 
 function evictIfFull() {
@@ -71,35 +72,47 @@ function evictIfFull() {
 }
 
 // The torrent's video file, adding the torrent if needed. Resolves once metadata is in.
+// The entry is registered before anything is awaited, so requests arriving together (the
+// player asks for the stream, its status and its subtitles at once) share one torrent.
 async function open(infoHash, magnet) {
   infoHash = infoHash.toLowerCase();
   let entry = active.get(infoHash);
   if (!entry) {
     evictIfFull();
-    const c = await client();
-    const torrent = c.add(magnet, { path: DOWNLOAD_DIR, destroyStoreOnDestroy: true });
-    const ready = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(timedOut("No peers sent the torrent's metadata in time")), METADATA_TIMEOUT_MS);
-      torrent.once("error", (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-      torrent.once("metadata", () => {
-        clearTimeout(timer);
-        const file = videoFile(torrent);
-        if (!file) return reject(notFound("The torrent has no playable video file"));
-        // Fetch only the video, not samples or extras (a subtitle downloads when asked for).
-        for (const f of torrent.files) if (f !== file) f.deselect();
-        resolve(file);
-      });
-    });
-    const created = { torrent, ready, file: null, lastUsed: Date.now(), streams: 0 };
+    const created = { torrent: null, ready: null, file: null, lastUsed: Date.now(), streams: 0 };
+    created.ready = addTorrent(infoHash, magnet, created);
     entry = created;
     active.set(infoHash, entry);
-    ready.then((file) => (created.file = file), () => remove(infoHash));
+    created.ready.then((file) => (created.file = file), () => remove(infoHash));
   }
   entry.lastUsed = Date.now();
   return { entry, file: await entry.ready };
+}
+
+async function addTorrent(infoHash, magnet, entry) {
+  const c = await client();
+  const torrent = c.add(magnet, { path: DOWNLOAD_DIR, destroyStoreOnDestroy: true });
+  entry.torrent = torrent;
+  // Dropped while the client was loading (evicted or idle): don't keep it.
+  if (active.get(infoHash) !== entry) {
+    torrent.destroy({ destroyStore: true });
+    throw notFound("The torrent was closed");
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(timedOut("No peers sent the torrent's metadata in time")), METADATA_TIMEOUT_MS);
+    torrent.once("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    torrent.once("metadata", () => {
+      clearTimeout(timer);
+      const file = videoFile(torrent);
+      if (!file) return reject(notFound("The torrent has no playable video file"));
+      // Fetch only the video, not samples or extras (a subtitle downloads when asked for).
+      for (const f of torrent.files) if (f !== file) f.deselect();
+      resolve(file);
+    });
+  });
 }
 
 // Serve the video with HTTP Range support.
@@ -226,8 +239,8 @@ function status(infoHash) {
   const { torrent, file } = entry;
   return {
     ready: Boolean(file),
-    peers: torrent.numPeers,
-    downloadSpeed: Math.round(torrent.downloadSpeed),
+    peers: torrent?.numPeers ?? 0,
+    downloadSpeed: Math.round(torrent?.downloadSpeed ?? 0),
     downloaded: file ? file.downloaded : 0,
     size: file ? file.length : null,
   };

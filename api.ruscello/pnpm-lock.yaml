@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  bittorrent-tracker@11.2.3: 2886d9cc0237b347ac67f48fc93933e2c4d6d1b432942a54a7e5a8104f601fa6
+
 importers:
 
   .:
@@ -1211,7 +1214,7 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  bittorrent-tracker@11.2.3(supports-color@5.5.0):
+  bittorrent-tracker@11.2.3(patch_hash=2886d9cc0237b347ac67f48fc93933e2c4d6d1b432942a54a7e5a8104f601fa6)(supports-color@5.5.0):
     dependencies:
       '@thaunknown/simple-peer': 10.1.2(supports-color@5.5.0)
       '@thaunknown/simple-websocket': 9.1.5(bufferutil@4.2.0)(supports-color@5.5.0)(utf-8-validate@6.1.0)
@@ -2117,7 +2120,7 @@ snapshots:
     dependencies:
       bittorrent-dht: 11.0.12(supports-color@5.5.0)
       bittorrent-lsd: 2.0.3(supports-color@5.5.0)
-      bittorrent-tracker: 11.2.3(supports-color@5.5.0)
+      bittorrent-tracker: 11.2.3(patch_hash=2886d9cc0237b347ac67f48fc93933e2c4d6d1b432942a54a7e5a8104f601fa6)(supports-color@5.5.0)
       debug: 4.4.3(supports-color@5.5.0)
       run-parallel: 1.2.0
     transitivePeerDependencies:

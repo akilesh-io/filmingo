@@ -11,3 +11,6 @@ auditConfig:
     # bittorrent-tracker's tracker *server* (lib/server/parse-udp.js) uses ip; this API only
     # runs webtorrent's client, so the vulnerable code never runs here.
     - GHSA-2p57-rm9w-gvfp
+
+patchedDependencies:
+  bittorrent-tracker@11.2.3: patches/bittorrent-tracker@11.2.3.patch
