@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from "react";
 // - Mouse/trackpad: scroll sideways to seek (applied once scrolling stops), up/down for volume.
 // Gestures that start on a control (button, slider, dialog) are left to it.
 //
-// Returns the pointer/wheel handlers for the player's root element and `indicator`, what to
-// show while a gesture runs: { kind: "volume" | "brightness", value (0..1.5) } or
+// Returns the pointer/wheel handlers for the player's root element, `flashIndicator(value)`
+// to show the indicator for a moment (the desktop's arrow keys use it), and `indicator`, what
+// to show while a gesture runs: { kind: "volume" | "brightness", value (0..1.5) } or
 // { kind: "seek", delta, target } (seconds).
 const SWIPE_SEEK_SECONDS = 90; // a swipe across the whole width
 const WHEEL_SEEK_PER_PX = 0.1;
@@ -153,5 +154,10 @@ export default function useGestures({ getVideo, brightness, setBrightness, onSee
     }
   };
 
-  return { indicator, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onWheel } };
+  const flashIndicator = (value) => {
+    show(value);
+    hideSoon();
+  };
+
+  return { indicator, flashIndicator, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onWheel } };
 }

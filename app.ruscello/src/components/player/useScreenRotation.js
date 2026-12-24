@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isTvBrowser } from "@/lib/interfaceSize";
+import { isPhoneOrTablet } from "@/lib/interfaceSize";
 
-// Phones and tablets get the rotate button; TVs and computers don't. A coarse pointer alone
-// isn't enough: some TV browsers report their remote as one. So it also needs a real touch
-// screen, and not a TV browser.
-const IS_PHONE_OR_TABLET =
-  (window.matchMedia?.("(pointer: coarse)").matches ?? false) && navigator.maxTouchPoints > 0 && !isTvBrowser();
+// Phones and tablets get the rotate button; TVs and computers don't.
+const IS_PHONE_OR_TABLET = isPhoneOrTablet();
 
 const isLandscape = () => window.innerWidth > window.innerHeight;
 

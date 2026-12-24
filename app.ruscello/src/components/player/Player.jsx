@@ -15,6 +15,7 @@ import {
   UnmuteIcon,
 } from "@primer/octicons-react";
 import { getStreamInfo, getStreamStatus } from "@/api/catalog";
+import { isPhoneOrTablet, isTvBrowser } from "@/lib/interfaceSize";
 import { formatTime, hdrSupport } from "@/lib/playback";
 import { useUpNextTiming } from "@/lib/upNext";
 import { setSetting, useSetting } from "@/lib/settings";
@@ -35,6 +36,9 @@ export const PLAY_FOCUS_KEY = "PLAYER_PLAY";
 const SETTINGS_FOCUS_KEY = "PLAYER_SETTINGS_BUTTON";
 const CONTROLS_IDLE_MS = 3000; // hide the controls after this long without input, while playing
 const SKIP_SECONDS = 10;
+const VOLUME_STEP = 0.1;
+// A computer (not a TV, whose remote arrows move between the controls, and not a phone or tablet).
+const IS_DESKTOP = !isTvBrowser() && !isPhoneOrTablet();
 const SAVE_EVERY_MS = 15_000;
 const STATUS_EVERY_MS = 2000;
 const SUBTITLE_SIZES = { small: "text-xl md:text-2xl", medium: "text-2xl md:text-4xl", large: "text-3xl md:text-5xl" };
@@ -72,6 +76,8 @@ const languageName = (code) => {
 // Remote: Enter/OK presses the focused control; Space and media keys control playback; the
 // timeline takes left/right to seek. With the controls hidden, left/right skip and any other
 // key shows the controls. Settings (subtitles, timing, audio, version) is a side panel.
+// Desktop keyboard, while playing: left/right skip, up/down change the volume (paused, the
+// arrows move between the controls as on a remote).
 // Touch and trackpad: see useGestures.
 export default function Player({
   src,
@@ -236,6 +242,26 @@ export default function Player({
     setTime((t) => ({ ...t, current: v.currentTime }));
   };
   const skipBy = (delta) => seekTo((video()?.currentTime ?? 0) + delta);
+  const changeVolumeBy = (delta) => {
+    const v = video();
+    if (!v) return;
+    const volume = Math.min(Math.max((v.muted ? 0 : v.volume) + delta, 0), 1);
+    v.volume = volume;
+    v.muted = volume === 0;
+    gestures.flashIndicator({ kind: "volume", value: volume });
+  };
+
+  // Desktop arrows while playing: seek and volume. Returns whether the key was one of them.
+  const handleDesktopArrow = (key) => {
+    const v = video();
+    if (!IS_DESKTOP || !v || v.paused || showingUpNext) return false;
+    if (key === "ArrowLeft") skipBy(-SKIP_SECONDS);
+    else if (key === "ArrowRight") skipBy(SKIP_SECONDS);
+    else if (key === "ArrowUp") changeVolumeBy(VOLUME_STEP);
+    else if (key === "ArrowDown") changeVolumeBy(-VOLUME_STEP);
+    else return false;
+    return true;
+  };
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else rootRef.current?.requestFullscreen?.().catch(() => {});
@@ -324,6 +350,12 @@ export default function Player({
         toggleFullscreen();
         break;
       default: {
+        const withModifier = e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+        if (!withModifier && handleDesktopArrow(e.key)) {
+          e.preventDefault();
+          e.stopPropagation(); // not also a move between the controls
+          return;
+        }
         if (!controlsWereHidden) return;
         if (e.key === "ArrowLeft") skipBy(-SKIP_SECONDS);
         else if (e.key === "ArrowRight") skipBy(SKIP_SECONDS);

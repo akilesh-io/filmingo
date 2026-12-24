@@ -21,6 +21,13 @@ export function isTvBrowser() {
   return TV_BROWSER.test(navigator.userAgent);
 }
 
+// A coarse pointer alone isn't enough: some TV browsers report their remote as one. So it
+// also needs a real touch screen, and not a TV browser.
+export function isPhoneOrTablet() {
+  const coarsePointer = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return coarsePointer && navigator.maxTouchPoints > 0 && !isTvBrowser();
+}
+
 function autoZoom(width) {
   if (isTvBrowser()) return Math.max(1, width / 1536);
   if (width > 2400) return width / 1920;
