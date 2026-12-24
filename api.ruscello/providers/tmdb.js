@@ -208,8 +208,9 @@ function details(m) {
     imdbId: m.imdb_id || m.external_ids?.imdb_id || null,
     tmdbId: String(m.id),
     posterLarge: image("w780", m.poster_path),
-    // Backdrops without text on them (language "null") read as stills.
-    screenshots: (m.images?.backdrops ?? []).slice(0, 3).map((b) => image("w1280", b.file_path)),
+    // Backdrops without text on them (language "null") read as stills. Cards play them as a
+    // preview, so w780: sharp on a grown card, and quick to load.
+    screenshots: (m.images?.backdrops ?? []).slice(0, 6).map((b) => image("w780", b.file_path)),
     cast: (m.credits?.cast ?? []).slice(0, 15).map((c) => ({
       name: c.name,
       character: c.character || null,

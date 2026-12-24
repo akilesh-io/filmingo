@@ -9,7 +9,7 @@ import useTvFocusable from "@/tv/useTvFocusable";
 import useBackKey from "@/tv/useBackKey";
 
 const CARD_STYLES = [
-  { value: "landscape", label: "Landscape thumbnails", hint: "16:9 stills, with the trailer on focus" },
+  { value: "landscape", label: "Landscape thumbnails", hint: "16:9 stills" },
   { value: "poster", label: "Vertical posters", hint: "2:3 posters" },
 ];
 

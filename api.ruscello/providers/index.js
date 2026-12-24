@@ -36,9 +36,11 @@
 // Summary: { id, title, year, rating, runtime, genres[], summary, certification, language,
 //            poster (2:3), backdrop (landscape, may be blurred: for page backgrounds),
 //            thumb, thumbLarge (sharp landscape stills for cards, ~350px / ~1280px wide) | null,
+//            stills?: [path] (a card's hover preview; without it the preview uses the
+//            details' `screenshots`),
 //            trailer: { type: "youtube", key, url, embed } | null }
-// `trailer.embed` is an iframe URL: like embed-player streams, the browser loads it from the
-// provider (the frontend uses it for muted card previews).
+// `trailer.embed` is an iframe URL: like embed-player streams, the browser would load it from
+// the provider (the frontend doesn't use trailers now: card previews are stills).
 // Details: Summary + { description, language, imdbId, tmdbId?, posterLarge, screenshots[],
 //            cast: [{ name, character, photo }],
 //            downloads: [{ id, quality, kind, codec, audioChannels, size, sizeBytes,

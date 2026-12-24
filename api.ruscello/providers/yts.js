@@ -160,17 +160,20 @@ function summary(m) {
     backdrop: imagePath(m.background_image_original || m.background_image),
     thumb: imagePath(still(m, "medium")),
     thumbLarge: imagePath(still(m, "large")),
+    // The card's hover preview plays these straight away, without fetching the details.
+    stills: [1, 2, 3].map((n) => imagePath(still(m, "large", n))).filter(Boolean),
     trailer: youtubeTrailer(m.yt_trailer_code),
   };
 }
 
 // A sharp landscape still for cards. YTS's background images are pre-blurred (they're its
 // site's page backgrounds); its screenshots aren't, and list results don't name them, but
-// they sit beside the background with fixed names (medium ~350px wide, large ~1280px).
-// Unverified per movie: the frontend falls back to `backdrop`, then `poster`, if one fails.
-function still(m, size) {
+// they sit beside the background with fixed names (medium ~350px wide, large ~1280px;
+// numbered 1 to 3). Unverified per movie: the frontend falls back to `backdrop`, then
+// `poster`, if one fails, and the hover preview skips a still that doesn't load.
+function still(m, size, number = 1) {
   const bg = m.background_image_original || m.background_image;
-  return bg && /\/background(_original)?\.jpg$/.test(bg) ? bg.replace(/background(_original)?\.jpg$/, `${size}-screenshot1.jpg`) : null;
+  return bg && /\/background(_original)?\.jpg$/.test(bg) ? bg.replace(/background(_original)?\.jpg$/, `${size}-screenshot${number}.jpg`) : null;
 }
 
 function magnet(m, t) {

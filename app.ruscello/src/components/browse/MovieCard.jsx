@@ -4,13 +4,17 @@ import useTvFocusable from "@/tv/useTvFocusable";
 import Rating from "@/components/Rating";
 import { useSetting } from "@/lib/settings";
 import { CARD_HEIGHTS } from "./styles";
-import TrailerPreview from "./TrailerPreview";
+import StillsPreview from "./StillsPreview";
 
 // Keep the focused card's row near the middle of the screen while moving through rows.
 const CARD_SCROLL = { block: "center", inline: "nearest", behavior: "smooth" };
-// How long a card must stay focused (or hovered) before its trailer starts: moving
-// through a row shouldn't start a player on every card passed.
-const PREVIEW_DELAY_MS = 1000;
+// How long a card must stay focused (or hovered) before its preview starts loading: just
+// enough to skip the cards a held arrow key passes over (it repeats every ~120 ms).
+const PREVIEW_DELAY_MS = 150;
+
+// Whether the user is on a remote or keyboard (tv/inputMode.js). With touch or a mouse a
+// card's focus is left over from earlier, so only hover counts.
+const usingKeys = () => document.documentElement.dataset.input === "keys";
 
 // Cards are sized by height, and the width follows the image. The "cardStyle" setting picks
 // the preferred shape, a 16:9 landscape still or the 2:3 poster, and the height that suits
@@ -34,8 +38,10 @@ function imageChoices(movie, cardStyle) {
   return cardStyle === "poster" ? [...poster, ...landscape] : [...landscape, ...poster];
 }
 
-// A movie card. Enter or click opens the movie (`onSelect(movie, focusKey)`). While a
-// landscape card has focus or hover, its trailer plays over it (muted) when there is one.
+// A movie card. Enter or click opens the movie (`onSelect(movie, focusKey)`).
+// Pointed at with a mouse (desktop) or focused with the remote (TV), the card grows and,
+// after a moment, plays its stills as a short clip (StillsPreview). Phones have no hover:
+// a tap opens the movie.
 export default function MovieCard({ movie, focusKey, onSelect, className = "" }) {
   const select = () => onSelect(movie, focusKey);
   const cardStyle = useSetting("cardStyle");
@@ -44,16 +50,18 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
   const failed = failures.cardStyle === cardStyle ? failures.count : 0;
   const image = imageChoices(movie, cardStyle)[failed];
   const landscape = image ? image.landscape : cardStyle !== "poster";
-  // Trailers preview on landscape cards only: a 16:9 video in a 2:3 poster would be mostly bars.
-  const hasTrailer = landscape && Boolean(movie.trailer?.embed);
 
+  // Grown: pointed at with a mouse, or focused while on a remote or keyboard. The stills
+  // preview starts once it has stayed grown for PREVIEW_DELAY_MS.
+  const [grown, setGrown] = useState(false);
   const [preview, setPreview] = useState(false);
   const timer = useRef(null);
   const active = useRef({ focus: false, hover: false });
   const update = (change) => {
     Object.assign(active.current, change);
     const on = active.current.focus || active.current.hover;
-    if (on && hasTrailer && !timer.current) {
+    setGrown(on);
+    if (on && !timer.current) {
       timer.current = setTimeout(() => setPreview(true), PREVIEW_DELAY_MS);
     } else if (!on) {
       clearTimeout(timer.current);
@@ -67,7 +75,7 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
     focusKey,
     onEnterPress: select,
     scrollOptions: CARD_SCROLL,
-    onFocus: () => update({ focus: true }),
+    onFocus: () => update({ focus: usingKeys() }),
     onBlur: () => update({ focus: false }),
   });
 
@@ -76,10 +84,10 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
       ref={ref}
       type="button"
       onClick={select}
-      onMouseEnter={() => update({ hover: true })}
-      onMouseLeave={() => update({ hover: false })}
+      onPointerEnter={(e) => e.pointerType === "mouse" && update({ hover: true })}
+      onPointerLeave={() => update({ hover: false })}
       aria-label={`${movie.title} (${movie.year}), rated ${movie.rating}`}
-      className={`group relative shrink-0 overflow-hidden rounded-md bg-ink-800 text-left ${CARD_HEIGHTS[cardStyle]} ${
+      className={`grows-on-focus group relative shrink-0 overflow-hidden rounded-md bg-ink-800 text-left transition-[scale] duration-300 ${grown ? "z-10 scale-110" : ""} ${CARD_HEIGHTS[cardStyle]} ${
         landscape ? "aspect-video" : "aspect-[2/3]"
       } ${className}`}
     >
@@ -95,14 +103,14 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
           onError={() => setFailures({ cardStyle, count: failed + 1 })}
         />
       )}
-      {preview && <TrailerPreview trailer={movie.trailer} />}
+      {preview && <StillsPreview movie={movie} />}
 
-      {/* Landscape stills carry no title art: their title is always shown. Posters show it on focus. */}
+      {/* Landscape stills carry no title art: their title is always shown. Posters show it when grown. */}
       <div
         className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 to-transparent p-2 pt-8 transition-opacity ${
           movie.progress?.duration > 0 ? "pb-3.5" : ""
         } ${
-          landscape ? "" : "opacity-0 group-hover:opacity-100 group-data-[focused=true]:opacity-100"
+          landscape || grown ? "" : "opacity-0"
         }`}
       >
         <p className={`font-semibold text-white ${landscape ? "line-clamp-1 text-sm md:text-base" : "line-clamp-2 text-sm"}`}>

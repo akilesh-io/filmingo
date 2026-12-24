@@ -84,6 +84,11 @@ html[data-input="pointer"] [data-focused="true"] {
   transform: none;
 }
 
+/* Movie cards grow on focus by themselves (MovieCard): the ring mustn't zoom them again. */
+.grows-on-focus[data-focused="true"] {
+  transform: none;
+}
+
 /* Round buttons (player controls, option pills) keep their round shape when focused. */
 .round-focus[data-focused="true"] {
   border-radius: 9999px;

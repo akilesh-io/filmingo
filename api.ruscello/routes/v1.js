@@ -112,6 +112,34 @@ async function findDownload(id, downloadId) {
   return { movie, download, infoHash: infoHashOf(download.magnet) };
 }
 
+// A card hovered (or focused on a TV) plays its movie's stills. A card whose list doesn't
+// carry them (`stills`, e.g. TMDB's) gets them from the movie's details, which take about a
+// second the first time (the provider, then the linked-torrent lookup). So whenever a list
+// goes out, its movies' details are built here in the background, a few at a time, and are
+// cached by the time a card is hovered. Details already cached cost nothing.
+const PREFETCH_AT_ONCE = 8;
+const PREFETCH_QUEUE_MAX = 200;
+const prefetchQueue = [];
+let prefetching = 0;
+
+function prefetchDetails(movies) {
+  // First come, first fetched: a page asks for its top rows first, and those are the cards
+  // seen first. When the queue is full (a page of many rows), later ones wait for a hover.
+  for (const movie of movies) {
+    if (movie.stills?.length) continue;
+    if (prefetchQueue.length < PREFETCH_QUEUE_MAX && !prefetchQueue.includes(movie.id)) prefetchQueue.push(movie.id);
+  }
+  while (prefetching < PREFETCH_AT_ONCE && prefetchQueue.length > 0) {
+    prefetching++;
+    movieDetails(prefetchQueue.shift())
+      .catch(() => {}) // only a head start: a hover asks again if this failed
+      .finally(() => {
+        prefetching--;
+        prefetchDetails([]);
+      });
+  }
+}
+
 // Personal rows, in order, only when they have movies: [{ key, title, items }].
 async function personalRows() {
   const rows = [
@@ -167,10 +195,12 @@ router.get("/rows/:rowId", async (req, res) => {
   if (req.params.rowId.startsWith("me.")) {
     const row = (await personalRows()).find((r) => `me.${r.key}` === req.params.rowId);
     // A personal row can empty out (e.g. last movie removed from the list): send it empty.
+    prefetchDetails(row?.items ?? []);
     return res.json({ id: req.params.rowId, title: row?.title ?? "", items: row?.items ?? [], page: 1, hasMore: false });
   }
   const row = await resolveRowData(req.params.rowId, pageParam(req.query.page));
   if (!row) throw notFound("Unknown row");
+  prefetchDetails(row.items);
   res.json({ id: req.params.rowId, ...row });
 });
 
@@ -239,8 +269,10 @@ router.get("/search", async (req, res) => {
   // A provider's list can shift between the pages it fetches (new movies arrive), so the same
   // movie may come back twice: keep the first.
   const seen = new Set();
+  const items = results.flatMap((r) => r.items).filter((m) => !seen.has(m.id) && seen.add(m.id));
+  prefetchDetails(items);
   res.json({
-    items: results.flatMap((r) => r.items).filter((m) => !seen.has(m.id) && seen.add(m.id)),
+    items,
     total: results.some((r) => r.total == null) ? null : results.reduce((n, r) => n + r.total, 0),
     page,
     hasMore: results.some((r) => r.hasMore),
@@ -253,7 +285,9 @@ router.get("/movies/:id", async (req, res) => {
 
 router.get("/movies/:id/similar", async (req, res) => {
   const { provider, nativeId } = withCatalog(req.params.id);
-  res.json({ items: await provider.catalog.similar(nativeId) });
+  const items = await provider.catalog.similar(nativeId);
+  prefetchDetails(items);
+  res.json({ items });
 });
 
 router.get("/movies/:id/downloads/:file", async (req, res) => {

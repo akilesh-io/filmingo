@@ -20,8 +20,9 @@ function RowContent({ rowKey, title, movies, onSelect }) {
     <section className="space-y-1">
       <h2 className="px-6 text-xl font-semibold text-white md:px-12">{title}</h2>
       <FocusContext.Provider value={focusKey}>
-        {/* `relative` makes this the cards' offset parent, so navigation accounts for its scroll. */}
-        <div ref={ref} className="no-scrollbar relative flex gap-3 overflow-x-auto px-6 py-4 md:px-12">
+        {/* `relative` makes this the cards' offset parent, so navigation accounts for its scroll.
+            py-6: room for a card growing 10% on hover or focus, with its focus ring. */}
+        <div ref={ref} className="no-scrollbar relative flex gap-3 overflow-x-auto px-6 py-6 md:px-12">
           {movies.map((movie) => (
             <MovieCard
               key={movie.id}
@@ -48,7 +49,7 @@ export function MovieRowSkeleton({ title }) {
   return (
     <section className="space-y-1" aria-busy="true">
       <h2 className="px-6 text-xl font-semibold text-white/60 md:px-12">{title}</h2>
-      <div className="flex gap-3 overflow-hidden px-6 py-4 md:px-12">
+      <div className="flex gap-3 overflow-hidden px-6 py-6 md:px-12">
         {Array.from({ length: 10 }, (_, i) => (
           <div key={i} className={`${CARD_HEIGHTS[cardStyle]} ${shape} shrink-0 animate-pulse rounded-md bg-ink-800`} />
         ))}
