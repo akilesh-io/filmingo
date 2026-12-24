@@ -1,0 +1,14 @@
+{
+  "id": "me.filmingo.app",
+  "version": "0.1.0",
+  "vendor": "Filmingo",
+  "type": "web",
+  "main": "index.html",
+  "title": "Filmingo",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0C111B",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

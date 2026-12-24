@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- The app's start page: it opens the Filmingo site. bin/build-webos writes the site's
+     address (FILMINGO_URL) over the placeholder below when it packages the app. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Filmingo</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0c111b; color: #fff; font-family: sans-serif; }
+      body { display: flex; align-items: center; justify-content: center; font-size: 32px; }
+    </style>
+    <script>
+      window.location.replace("__FILMINGO_URL__");
+    </script>
+  </head>
+  <body>
+    Opening Filmingo…
+  </body>
+</html>

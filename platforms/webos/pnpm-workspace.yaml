@@ -1,0 +1,6 @@
+allowBuilds:
+  # Makes the tools' own config files writable (needed to save a TV with ares-setup-device).
+  "@webos-tools/cli": true
+  # Optional native speed-ups for SSH (installing to a TV works without them).
+  cpu-features: false
+  ssh2: false

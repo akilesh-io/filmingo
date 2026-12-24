@@ -1,0 +1,32 @@
+plugins {
+    id "com.android.application"
+}
+
+// The site the app opens: bin/build-android passes it (FILMINGO_URL). Builds without it
+// open a page that says so.
+def filmingoUrl = (project.findProperty("filmingoUrl") ?: System.getenv("FILMINGO_URL") ?: "").toString()
+def appVersion = (project.findProperty("appVersion") ?: "0.1.0").toString()
+def appVersionCode = (project.findProperty("appVersionCode") ?: "1").toString().toInteger()
+
+android {
+    namespace "me.filmingo.app"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "me.filmingo.app"
+        minSdk 24
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersion
+        buildConfigField "String", "FILMINGO_URL", "\"${filmingoUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

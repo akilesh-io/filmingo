@@ -1,0 +1,9 @@
+{
+  "name": "filmingo-webos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Packages Filmingo for LG webOS TVs (bin/build-webos). LG's ares tools.",
+  "devDependencies": {
+    "@webos-tools/cli": "^3.2.6"
+  }
+}
