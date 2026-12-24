@@ -24,6 +24,7 @@ import TvButton from "@/tv/TvButton";
 import useTvFocusable from "@/tv/useTvFocusable";
 import SeekBar from "./SeekBar";
 import SettingsPanel from "./SettingsPanel";
+import UpNextCard from "./UpNextCard";
 import useAudioDelay from "./useAudioDelay";
 import useGestures from "./useGestures";
 import useScreenRotation from "./useScreenRotation";
@@ -64,6 +65,7 @@ const languageName = (code) => {
 // - `onUnplayable(position)`: called when this device can't play the format (e.g. HEVC in
 //   MKV on a desktop browser); returns true if it switched to another version, else the
 //   error shows. `notice`: a message to show for a while (e.g. why the version changed).
+// - `upNext`: { movie, onPlay } or null, the movie to offer when this one ends (UpNextCard).
 //
 // Remote: Enter/OK presses the focused control; Space and media keys control playback; the
 // timeline takes left/right to seek. With the controls hidden, left/right skip and any other
@@ -83,6 +85,7 @@ export default function Player({
   versions,
   onUnplayable,
   notice,
+  upNext,
 }) {
   const videoRef = useRef(null);
   const rootRef = useRef(null);
@@ -92,6 +95,8 @@ export default function Player({
   // move and click, which must not count as the mouse.
   const lastPointerType = useRef("mouse");
   const [playing, setPlaying] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const [upNextCancelled, setUpNextCancelled] = useState(false);
   const [time, setTime] = useState({ current: startAt, duration: 0, buffered: 0 });
   const [started, setStarted] = useState(false); // first frame ready
   const [buffering, setBuffering] = useState(false);
@@ -380,7 +385,11 @@ export default function Player({
         crossOrigin="anonymous"
         playsInline
         style={brightness === 1 ? undefined : { filter: `brightness(${brightness})` }}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          setEnded(false);
+          setUpNextCancelled(false);
+        }}
         onPause={() => {
           setPlaying(false);
           showControls();
@@ -388,6 +397,7 @@ export default function Player({
         }}
         onEnded={() => {
           setPlaying(false);
+          setEnded(true);
           showControls();
           report();
         }}
@@ -482,6 +492,16 @@ export default function Player({
         </div>
       </div>
 
+      {ended && upNext && !upNextCancelled && (
+        <UpNextCard
+          movie={upNext.movie}
+          onPlay={upNext.onPlay}
+          onCancel={() => {
+            setUpNextCancelled(true);
+            setFocus(PLAY_FOCUS_KEY);
+          }}
+        />
+      )}
       {panelOpen && (
         <SettingsPanel
           subtitles={{

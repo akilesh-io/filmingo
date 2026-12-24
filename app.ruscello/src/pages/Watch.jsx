@@ -5,7 +5,9 @@ import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import EmbedPlayer from "@/components/EmbedPlayer";
 import Player from "@/components/player/Player";
+import UpNextCard from "@/components/player/UpNextCard";
 import { canPlay, pickDownload, streamProgressId } from "@/lib/playback";
+import { useUpNext } from "@/lib/upNext";
 import { setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -32,7 +34,7 @@ export default function Watch() {
       <div className="fixed inset-0 bg-black text-white">
         <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
           <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
-            <WatchOnline id={id} streamId={streamId} onBack={goBack} />
+            <WatchOnline key={id} id={id} streamId={streamId} onBack={goBack} />
           </Suspense>
         </ErrorBoundary>
       </div>
@@ -54,6 +56,7 @@ export default function Watch() {
           }
         >
           <WatchMovie
+            key={id}
             id={id}
             downloadId={searchParams.get("dl")}
             at={searchParams.get("t")}
@@ -85,7 +88,10 @@ function PageBackButton({ onBack }) {
 // has it never reach the page, so the page takes it back when the player reports a pause or
 // the end (or on a click outside it).
 function WatchOnline({ id, streamId, onBack }) {
+  const navigate = useNavigate();
   const movie = use(getMovie(id));
+  const [ended, setEnded] = useState(false);
+  const upNext = useUpNext(id, streamId);
   const { progress } = use(getMyState(id));
   const playerRef = useRef(null);
   const [playerHasRemote, setPlayerHasRemote] = useState(false);
@@ -104,7 +110,16 @@ function WatchOnline({ id, streamId, onBack }) {
   return (
     <>
       {stream ? (
-        <EmbedPlayer key={stream.id} stream={stream} title={movie.title} startAt={startAt} onProgress={save} onRemoteChange={setPlayerHasRemote} playerRef={playerRef} />
+        <EmbedPlayer
+          key={stream.id}
+          stream={stream}
+          title={movie.title}
+          startAt={startAt}
+          onProgress={save}
+          onEnded={() => setEnded(true)}
+          onRemoteChange={setPlayerHasRemote}
+          playerRef={playerRef}
+        />
       ) : (
         <p className="p-24 text-xl text-muted">{movie.title} isn't available to watch online.</p>
       )}
@@ -113,6 +128,16 @@ function WatchOnline({ id, streamId, onBack }) {
         onGiveRemote={stream ? () => playerRef.current?.focus() : null}
         playerHasRemote={playerHasRemote}
       />
+      {ended && upNext && (
+        <UpNextCard
+          movie={upNext.movie}
+          onPlay={() => navigate(upNext.path, { replace: true })}
+          onCancel={() => {
+            setEnded(false);
+            setFocus("WATCH_BACK");
+          }}
+        />
+      )}
     </>
   );
 }
@@ -153,6 +178,8 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
   const navigate = useNavigate();
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
+  // The next movie, offered when this one ends. Replace, not push: Back still leaves the player.
+  const upNext = useUpNext(id);
   const requested = movie.downloads.find((d) => d.id === downloadId && d.stream && !skip.includes(d.id));
   const download = requested ?? pickDownload(movie.downloads, skip);
   if (!download) {
@@ -204,6 +231,7 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
       versions={versions}
       onUnplayable={playNextVersion}
       notice={notice}
+      upNext={upNext && { movie: upNext.movie, onPlay: () => navigate(upNext.path, { replace: true }) }}
     />
   );
 }
