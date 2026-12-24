@@ -4,6 +4,9 @@ import { EMBED_SANDBOX } from "@/lib/embedSandbox";
 
 const SAVE_EVERY_MS = 15_000;
 const MIN_START_SECONDS = 5; // don't bother resuming from the first few seconds
+// A player that reports no playback never says it paused, so the page would never get the
+// remote back: it takes it back this long after handing it over.
+const SILENT_PLAYER_REMOTE_MS = 15_000;
 
 // Full-screen embed player (API streaming): the stream's own player in an iframe, loaded from
 // the player's site. `stream` is a movie's `streams[]` entry from the API.
@@ -15,7 +18,8 @@ const MIN_START_SECONDS = 5; // don't bother resuming from the first few seconds
 //   (play, pause, timeupdate, ended).
 // - `onRemoteChange(hasRemote)`: whether the player has the keyboard/remote. It gets it with
 //   DOM focus (a click, or `playerRef.current.focus()`); keys pressed then never reach the
-//   page, so when the player reports a pause or the end, the page takes the remote back.
+//   page, so when the player reports a pause or the end, the page takes the remote back
+//   (a player without `stream.events` gets it for SILENT_PLAYER_REMOTE_MS at a time).
 export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, onPlayerEvent, onRemoteChange, playerRef }) {
   const frameRef = useRef(null);
   const latest = useRef(null); // last { position, duration } reported
@@ -68,16 +72,29 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
 
   // Who has the remote: the page loses focus to the iframe (blur) and gets it back (focus).
   const remoteChanged = useEffectEvent((has) => onRemoteChange?.(has));
+  const reportsPlayback = Boolean(stream.events);
   useEffect(() => {
-    const onBlur = () => setTimeout(() => remoteChanged(document.activeElement === frameRef.current));
-    const onFocus = () => remoteChanged(false);
+    let takeBack = null;
+    const onBlur = () =>
+      setTimeout(() => {
+        const playerHasRemote = document.activeElement === frameRef.current;
+        remoteChanged(playerHasRemote);
+        if (playerHasRemote && !reportsPlayback) {
+          takeBack = setTimeout(() => frameRef.current?.blur(), SILENT_PLAYER_REMOTE_MS);
+        }
+      });
+    const onFocus = () => {
+      clearTimeout(takeBack);
+      remoteChanged(false);
+    };
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     return () => {
+      clearTimeout(takeBack);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
     };
-  }, []);
+  }, [reportsPlayback]);
 
   return (
     <iframe

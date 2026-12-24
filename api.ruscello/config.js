@@ -60,6 +60,21 @@ module.exports = {
       // vidy currently refuses any sandbox ("Iframe Sandbox Detected"); "auto" notices.
       sandbox: "auto",
     },
+    {
+      id: "vidsrc",
+      name: "VidSrc",
+      enabled: true,
+      // https://vidsrc.to/#api: IMDb ids (with tt) or TMDB ids.
+      movieUrl: ["https://vidsrc.to/embed/movie/{imdbId}", "https://vidsrc.to/embed/movie/{tmdbId}"],
+      // It takes no start position and posts no playback events, so it can't resume, save
+      // the place or offer Up next.
+      startParam: null,
+      events: null,
+      // Never sandboxed: its inner frame (vidsrc.sh) shows "This content can't be embedded
+      // in a sandboxed frame". "auto" can't see that (the check reads only the outer page),
+      // so it would sandbox it and break playback. Its pop-up ads aren't blocked, as with vidy.
+      sandbox: false,
+    },
   ],
 
   // Trailer previews on movie cards (an iframe, like the players).

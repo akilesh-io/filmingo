@@ -145,6 +145,8 @@ function Details({ id, onShowMovie }) {
         </div>
       </section>
 
+      {(movie.streams?.length ?? 0) > 1 && <OnlinePlayers movie={movie} />}
+
       {movie.downloads.length > 0 && <Downloads movie={movie} />}
 
       <ErrorBoundary label="Couldn't load suggestions" resetKeys={[id]}>
@@ -213,6 +215,39 @@ function ListButton({ movieId, inList: initial }) {
     <TvButton focusKey="DETAILS_LIST" {...SCROLL_TO_DRAWER_TOP} className={secondaryButton} onClick={toggle}>
       {inList ? <CheckIcon size={24} /> : <PlusIcon size={24} />} My list
     </TvButton>
+  );
+}
+
+// Every embed player that has the movie, when there's more than one: "Watch online" plays the
+// first (or the one last watched with), and these are the others to try when it doesn't work.
+// A player that reports no playback (`events`) can't save the place or offer Up next.
+function OnlinePlayers({ movie }) {
+  const navigate = useNavigate();
+  const { ref, focusKey } = useTvFocusable({ focusKey: "DETAILS_PLAYERS", saveLastFocusedChild: true });
+
+  return (
+    <section className="space-y-3 px-6 pb-10 md:px-12">
+      <h2 className="text-xl font-semibold">Online players</h2>
+      <FocusContext.Provider value={focusKey}>
+        <ul ref={ref} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {movie.streams.map((stream) => (
+            <li key={stream.id} className="flex items-center gap-4 rounded-lg bg-ink-900 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold">{stream.name}</p>
+                <p className="text-sm text-muted/80">{stream.events ? "Saves your place" : "Doesn't save your place"}</p>
+              </div>
+              <TvButton
+                aria-label={`Watch online with ${stream.name}`}
+                className="rounded-md bg-ink-800 p-3 hover:bg-ink-700"
+                onClick={() => navigate(watchOnlinePath(movie.id, stream.id))}
+              >
+                <PlayIcon size={24} />
+              </TvButton>
+            </li>
+          ))}
+        </ul>
+      </FocusContext.Provider>
+    </section>
   );
 }
 
