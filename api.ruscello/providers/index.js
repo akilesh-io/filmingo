@@ -88,6 +88,7 @@ function describe() {
 // bin/www, so scripts that only require the providers don't start crawling.
 function startBackgroundJobs() {
   for (const p of PROVIDERS) p.startBackgroundJobs?.();
+  require("./players").startBackgroundJobs();
 }
 
 module.exports = { providers: PROVIDERS, primaryCatalog, resolveId, describe, startBackgroundJobs };

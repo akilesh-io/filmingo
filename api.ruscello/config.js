@@ -43,6 +43,10 @@ module.exports = {
   //   startParam  the query parameter for the start position in seconds, if any
   //   events      how the player reports playback to the page (postMessage format), so
   //               progress can be saved: "vidy", or null when it doesn't
+  //   sandbox     whether the iframe runs sandboxed (no pop-ups, and it can't redirect the
+  //               app). "auto" (the default): sandboxed unless the player's code refuses
+  //               it, which the API checks at start and every 6 hours
+  //               (lib/sandboxCheck.js). true or false forces it
   players: [
     {
       id: "vidy",
@@ -53,6 +57,8 @@ module.exports = {
       params: { color: "1F80E0", autoplay: "true" },
       startParam: "progress",
       events: "vidy",
+      // vidy currently refuses any sandbox ("Iframe Sandbox Detected"); "auto" notices.
+      sandbox: "auto",
     },
   ],
 

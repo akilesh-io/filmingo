@@ -75,7 +75,7 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
       title={title}
       allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
       allowFullScreen
-      sandbox={EMBED_SANDBOX}
+      sandbox={stream.sandbox === false ? undefined : EMBED_SANDBOX}
       referrerPolicy="origin"
       className="absolute inset-0 h-full w-full border-0 bg-black"
     />
