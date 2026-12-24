@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect, useState } from "react";
+import { Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { XIcon } from "@primer/octicons-react";
 import { getSearchOptions, searchMovies } from "@/api/catalog";
@@ -123,15 +123,16 @@ function Filters({ filters, onChange, onClear }) {
   );
 }
 
-// Results come in batches; "Search further" loads the next one.
+// Results come in batches; the next one loads as the end of the results nears the screen
+// (infinite scroll, for the mouse, touch and the remote alike).
 function Results({ filters }) {
   const [batches, setBatches] = useState(1);
   const openMovie = useOpenMovie();
   return (
     <div className="space-y-6">
       {Array.from({ length: batches }, (_, i) => (
-        <Suspense key={i} fallback={<MovieRowSkeleton title="Searching further…" />}>
-          <Batch filters={filters} page={i + 1} last={i + 1 === batches} onMore={() => setBatches(batches + 1)} onSelect={openMovie} />
+        <Suspense key={i} fallback={<MovieRowSkeleton title="Loading more…" />}>
+          <Batch filters={filters} page={i + 1} last={i + 1 === batches} onMore={() => setBatches((count) => count + 1)} onSelect={openMovie} />
         </Suspense>
       ))}
     </div>
@@ -161,13 +162,39 @@ function Batch({ filters, page, last, onMore, onSelect }) {
       )}
       {page > 1 && !items.length && <p className="text-muted/80">No matches in this batch.</p>}
       {items.length > 0 && <Grid focusKey={gridKey} movies={items} onSelect={onSelect} />}
-      {last && hasMore && (
+      {/* An empty batch (filters checked page by page) doesn't load the next by itself, so
+          a rare match can't set off search after search: the button asks first. */}
+      {last && hasMore && items.length > 0 && <LoadWhenNear onNear={onMore} />}
+      {last && hasMore && !items.length && (
         <TvButton focusKey={`MORE_${page}`} className={primaryButton} onClick={onMore}>
-          {total != null ? "More results" : "Search further"}
+          Search further
         </TvButton>
       )}
     </section>
   );
+}
+
+// How far below the screen the end of the results starts loading the next batch.
+const LOAD_AHEAD = "600px";
+
+// An invisible marker after the results: calls `onNear` once when it comes within
+// LOAD_AHEAD of the screen.
+function LoadWhenNear({ onNear }) {
+  const markerRef = useRef(null);
+  const loadNext = useEffectEvent(onNear);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        loadNext();
+      },
+      { rootMargin: `0px 0px ${LOAD_AHEAD} 0px` }
+    );
+    observer.observe(markerRef.current);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={markerRef} aria-hidden="true" className="h-px" />;
 }
 
 function Grid({ focusKey: key, movies, onSelect }) {
