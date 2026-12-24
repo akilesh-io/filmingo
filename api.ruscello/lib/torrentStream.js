@@ -36,7 +36,10 @@ function client() {
   clientPromise ??= import("webtorrent").then(({ default: WebTorrent }) => {
     fs.rmSync(DOWNLOAD_DIR, { recursive: true, force: true }); // leftovers from a previous run
     fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
-    const c = new WebTorrent();
+    // No uTP: with utp-native built, webtorrent dials every IPv4 peer over uTP only, and on
+    // this network those connections all close before the handshake (no peer ever connects).
+    // Over TCP the same peers answer within seconds.
+    const c = new WebTorrent({ utp: false });
     c.on("error", (err) => console.error(`[torrent] client error: ${err.message}`));
     return c;
   });
