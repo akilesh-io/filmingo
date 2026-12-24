@@ -88,6 +88,9 @@ export default function Player({
   const rootRef = useRef(null);
   const shakaRef = useRef(null);
   const lastActivity = useRef(0);
+  // "mouse", "touch" or "pen": what pressed last. A phone follows a tap with a pretend mouse
+  // move and click, which must not count as the mouse.
+  const lastPointerType = useRef("mouse");
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState({ current: startAt, duration: 0, buffered: 0 });
   const [started, setStarted] = useState(false); // first frame ready
@@ -113,7 +116,7 @@ export default function Player({
     preferredChildFocusKey: PLAY_FOCUS_KEY,
   });
 
-  const showingControls = controlsVisible || !playing || Boolean(error) || panelOpen;
+  const showingControls = controlsVisible || Boolean(error) || panelOpen;
   const video = () => videoRef.current;
 
   const report = () => {
@@ -244,8 +247,9 @@ export default function Player({
     setBrightness,
     onSeek: seekTo,
     onSkip: (dir) => skipBy(dir * SKIP_SECONDS),
+    // A tap shows the controls, the next one hides them (playing or paused).
     onTap: () => {
-      if (showingControls && playing && !panelOpen) setControlsVisible(false);
+      if (showingControls && !panelOpen) setControlsVisible(false);
       else showControls();
     },
     onActivity: showControls,
@@ -335,7 +339,7 @@ export default function Player({
 
   // Mouse: click toggles play, double-click full screen (touch taps go through useGestures).
   const onClick = (e) => {
-    if (e.nativeEvent.pointerType === "touch" || e.target.closest("button, a, input, [role=slider], [role=dialog]")) return;
+    if (lastPointerType.current === "touch" || e.target.closest("button, a, input, [role=slider], [role=dialog]")) return;
     togglePlay();
     showControls();
   };
@@ -356,10 +360,17 @@ export default function Player({
     <div
       ref={rootRef}
       className="fixed inset-0 touch-none select-none bg-black"
-      onMouseMove={showControls}
       onClick={onClick}
-      onDoubleClick={(e) => e.nativeEvent.pointerType !== "touch" && !e.target.closest("button, [role=slider], [role=dialog]") && toggleFullscreen()}
+      onDoubleClick={(e) => lastPointerType.current !== "touch" && !e.target.closest("button, [role=slider], [role=dialog]") && toggleFullscreen()}
       {...gestures.handlers}
+      onPointerDown={(e) => {
+        lastPointerType.current = e.pointerType;
+        gestures.handlers.onPointerDown(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse") showControls();
+        gestures.handlers.onPointerMove(e);
+      }}
       style={{ cursor: showingControls ? "auto" : "none" }}
     >
       <video
@@ -372,10 +383,12 @@ export default function Player({
         onPlay={() => setPlaying(true)}
         onPause={() => {
           setPlaying(false);
+          showControls();
           report();
         }}
         onEnded={() => {
           setPlaying(false);
+          showControls();
           report();
         }}
         onWaiting={() => setBuffering(true)}
