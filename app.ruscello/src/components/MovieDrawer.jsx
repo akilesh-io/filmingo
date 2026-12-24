@@ -1,65 +1,124 @@
-import { Suspense, use, useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
-import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, GlobeIcon, PlayIcon, PlusIcon } from "@primer/octicons-react";
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, GlobeIcon, PlayIcon, PlusIcon, XIcon } from "@primer/octicons-react";
 import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
 import { primaryButton, secondaryButton } from "@/components/browse/styles";
+import { useMovieDrawer } from "@/lib/movieDrawer";
 import { canPlay, formatTime, pickDownload, streamProgressId, watchOnlinePath, watchPath } from "@/lib/playback";
 import { FocusContext, setFocus } from "@/tv/navigation";
+import { getRemoteAction } from "@/tv/remoteKeys";
 import TvButton from "@/tv/TvButton";
-import useBackKey from "@/tv/useBackKey";
 import useTvFocusable from "@/tv/useTvFocusable";
 import Rating from "@/components/Rating";
 
+const DRAWER_FOCUS_KEY = "DETAILS_DRAWER";
 const ACTIONS_FOCUS_KEY = "DETAILS_ACTIONS";
-const TOP_OF_PAGE = { block: "end", inline: "nearest", behavior: "smooth" };
+// The main buttons show the drawer from its top: the title above them stays in view, and
+// they never sit level with the floating Close (Up only moves to what's entirely above).
+const SCROLL_TO_DRAWER_TOP = {
+  scrollOptions: false,
+  onFocus: (layout) => layout.node?.closest("[data-drawer-panel]")?.scrollTo({ top: 0, behavior: "smooth" }),
+};
 
-export default function MovieDetails() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  // Back returns to wherever the user came from (Browse restores its focus), or Home.
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));
-  useBackKey(goBack);
+// A movie's details, in a drawer that slides up over the current page (`?movie=<id>`, see
+// lib/movieDrawer.js). It's a focus boundary, so the remote stays inside; Back, Close or a
+// click outside it closes it, and focus returns to the card that opened it.
+export default function MovieDrawer() {
+  const { movieId } = useMovieDrawer();
+  return movieId ? <Drawer id={movieId} /> : null;
+}
 
+function Drawer({ id }) {
+  const { returnFocus, showMovie, close } = useMovieDrawer();
+  const { ref, focusKey } = useTvFocusable({ focusKey: DRAWER_FOCUS_KEY, isFocusBoundary: true });
+  const panelRef = useRef(null);
+
+  // While open, the page behind doesn't scroll. On closing, focus goes back where it was.
   useEffect(() => {
-    window.scrollTo(0, 0);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+      if (returnFocus) setFocus(returnFocus);
+    };
+    // Only on opening and closing: returnFocus doesn't change while it's open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A new movie (also from More like this) starts at the top, on its Play button.
+  useEffect(() => {
+    panelRef.current?.scrollTo(0, 0);
     setFocus(ACTIONS_FOCUS_KEY);
   }, [id]);
 
+  // Back closes the drawer (before the page's own Back handler, which skips handled keys).
+  const onKey = useEffectEvent((e) => {
+    if (e.defaultPrevented || getRemoteAction(e) !== "back") return;
+    e.preventDefault();
+    close();
+  });
+  useEffect(() => {
+    const listener = (e) => onKey(e);
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }, []);
+
   return (
-    <div className="min-h-[calc(100vh/var(--ui-zoom,1))] bg-ink-950 pb-16 text-white">
-      <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-28">
-        <Suspense fallback={<div className="h-[calc(70vh/var(--ui-zoom,1))] animate-pulse bg-ink-900" aria-busy="true" />}>
-          <Details id={id} onBack={goBack} />
-        </Suspense>
-      </ErrorBoundary>
+    <div className="fixed inset-0 z-50 flex items-end justify-center px-2 sm:px-6 lg:px-12" role="dialog" aria-modal="true" aria-label="Movie details">
+      <div className="absolute inset-0 animate-fade-in bg-black/70" onClick={close} />
+      <FocusContext.Provider value={focusKey}>
+        {/* The panel scrolls; navigation measures from it (it's positioned), so it accounts for that scroll. */}
+        <div
+          ref={(node) => {
+            ref.current = node;
+            panelRef.current = node;
+          }}
+          data-drawer-panel
+          className="relative max-h-[calc(90vh/var(--ui-zoom,1))] w-full max-w-7xl animate-drawer-up overflow-y-auto overscroll-contain rounded-t-2xl bg-ink-950 pb-[env(safe-area-inset-bottom)] text-white shadow-2xl"
+        >
+          <div className="sticky top-0 z-20 flex h-0 justify-end">
+            <TvButton
+              focusKey="DETAILS_CLOSE"
+              aria-label="Close"
+              title="Close"
+              className="round-focus mr-4 mt-4 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-800/90 hover:bg-ink-700"
+              onClick={close}
+            >
+              <XIcon size={24} />
+            </TvButton>
+          </div>
+          <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-20">
+            <Suspense fallback={<div className="h-[calc(60vh/var(--ui-zoom,1))] animate-pulse bg-ink-900" aria-busy="true" />}>
+              <Details id={id} onShowMovie={showMovie} />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
+      </FocusContext.Provider>
     </div>
   );
 }
 
-function Details({ id, onBack }) {
-  const navigate = useNavigate();
-  // Opened from API streaming: watching online comes first.
-  const [searchParams] = useSearchParams();
-  const preferOnline = searchParams.get("from") === "api";
+function Details({ id, onShowMovie }) {
+  // Opened on API streaming: watching online comes first.
+  const preferOnline = useLocation().pathname === "/api-streaming";
   const movie = use(getMovie(id));
   const mine = use(getMyState(id));
-  const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true });
+  const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true, ...SCROLL_TO_DRAWER_TOP });
   const hours = Math.floor(movie.runtime / 60);
 
   return (
     <>
       <section className="relative">
-        <img src={mediaUrl(movie.backdrop)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+        <img src={mediaUrl(movie.backdrop)} alt="" className="absolute inset-0 h-full w-full rounded-t-2xl object-cover opacity-40" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-ink-950 to-transparent" />
 
-        <div className="relative flex gap-10 px-6 pb-12 pt-28 md:px-12">
-          <img src={mediaUrl(movie.posterLarge || movie.poster)} alt="" className="hidden w-64 shrink-0 self-start rounded-lg shadow-2xl md:block" />
+        <div className="relative flex gap-10 px-6 pb-10 pt-16 md:px-12 md:pt-12">
+          <img src={mediaUrl(movie.posterLarge || movie.poster)} alt="" className="hidden w-56 shrink-0 self-start rounded-lg shadow-2xl md:block" />
           <div className="max-w-3xl space-y-5">
-            <h1 className="text-4xl font-bold md:text-5xl">{movie.title}</h1>
+            <h2 className="pr-12 text-3xl font-bold md:text-5xl short:text-2xl">{movie.title}</h2>
             <p className="text-lg text-muted">
               <Rating value={movie.rating} className="font-semibold text-muted" /> · {movie.year}
               {movie.runtime && ` · ${hours ? `${hours}h ` : ""}${movie.runtime % 60}m`}
@@ -72,9 +131,6 @@ function Details({ id, onBack }) {
               <div ref={ref} className="flex flex-wrap gap-3">
                 <PlayButtons movie={movie} progress={mine.progress} preferOnline={preferOnline} />
                 <ListButton movieId={movie.id} inList={mine.inList} />
-                <TvButton focusKey="DETAILS_BACK" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={onBack}>
-                  <ArrowLeftIcon size={24} /> Back
-                </TvButton>
               </div>
             </FocusContext.Provider>
 
@@ -93,7 +149,7 @@ function Details({ id, onBack }) {
 
       <ErrorBoundary label="Couldn't load suggestions" resetKeys={[id]}>
         <Suspense fallback={<MovieRowSkeleton title="More like this" />}>
-          <Suggestions id={id} onSelect={(m) => navigate(`/movie/${m.id}`)} />
+          <Suggestions id={id} onSelect={onShowMovie} />
         </Suspense>
       </ErrorBoundary>
     </>
@@ -131,7 +187,7 @@ function PlayButtons({ movie, progress, preferOnline }) {
     <TvButton
       key={key}
       focusKey={i === 0 ? "DETAILS_PLAY" : "DETAILS_PLAY_ALT"}
-      scrollOptions={TOP_OF_PAGE}
+      {...SCROLL_TO_DRAWER_TOP}
       className={i === 0 ? primaryButton : secondaryButton}
       onClick={() => navigate(path)}
     >
@@ -154,7 +210,7 @@ function ListButton({ movieId, inList: initial }) {
     }
   };
   return (
-    <TvButton focusKey="DETAILS_LIST" scrollOptions={TOP_OF_PAGE} className={secondaryButton} onClick={toggle}>
+    <TvButton focusKey="DETAILS_LIST" {...SCROLL_TO_DRAWER_TOP} className={secondaryButton} onClick={toggle}>
       {inList ? <CheckIcon size={24} /> : <PlusIcon size={24} />} My list
     </TvButton>
   );

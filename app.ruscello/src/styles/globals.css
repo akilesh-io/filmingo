@@ -35,6 +35,20 @@
   --color-ink-900: #121926;
   --color-ink-800: #192133;
   --color-ink-700: #252f45;
+
+  /* The movie drawer slides up over a fading-in backdrop (MovieDrawer). */
+  --animate-drawer-up: drawer-up 300ms ease-out;
+  --animate-fade-in: fade-in 300ms ease-out;
+  @keyframes drawer-up {
+    from {
+      translate: 0 100%;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 /* Tailwind 4 resets buttons to cursor: default; keep v3's pointer. */

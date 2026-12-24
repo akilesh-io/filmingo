@@ -7,6 +7,7 @@ import FilterSelect from "@/components/FilterSelect";
 import MovieCard from "@/components/browse/MovieCard";
 import { MovieRowSkeleton } from "@/components/browse/MovieRow";
 import { primaryButton } from "@/components/browse/styles";
+import { useOpenMovie } from "@/lib/movieDrawer";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -125,8 +126,7 @@ function Filters({ filters, onChange, onClear }) {
 // Results come in batches; "Search further" loads the next one.
 function Results({ filters }) {
   const [batches, setBatches] = useState(1);
-  const navigate = useNavigate();
-  const openMovie = (movie) => navigate(`/movie/${movie.id}`);
+  const openMovie = useOpenMovie();
   return (
     <div className="space-y-6">
       {Array.from({ length: batches }, (_, i) => (

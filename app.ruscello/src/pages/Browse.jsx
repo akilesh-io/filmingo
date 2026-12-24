@@ -4,6 +4,7 @@ import { getHome } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Hero, { HERO_FOCUS_KEY, HeroSkeleton } from "@/components/browse/Hero";
 import MovieRow, { MovieRowSkeleton } from "@/components/browse/MovieRow";
+import { useOpenMovie } from "@/lib/movieDrawer";
 import { getCurrentFocusKey, setFocus } from "@/tv/navigation";
 import useBackKey from "@/tv/useBackKey";
 
@@ -16,8 +17,7 @@ const lastFocus = new Map(); // source ("" = home) -> focus key
 export default function Browse({ source = "" }) {
   const navigate = useNavigate();
   const rootRef = useRef(null);
-  // From API streaming, the movie page puts "Watch online" first.
-  const openMovie = (movie) => navigate(`/movie/${movie.id}${source === "api" ? "?from=api" : ""}`);
+  const openMovie = useOpenMovie();
 
   // Restore focus after coming back, else start on the hero. (setFocus on a key that hasn't
   // mounted yet is applied when it mounts.) On the way out, remember it.

@@ -22,7 +22,7 @@ export default function Watch() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`/movie/${id}`));
+  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`/?movie=${encodeURIComponent(id)}`));
   // Back (unless the player used it to leave full screen) returns to the movie.
   useBackKey(goBack);
 

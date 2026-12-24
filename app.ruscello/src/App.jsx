@@ -1,10 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useParams } from "react-router";
 import { Toaster } from "sonner";
+import MovieDrawer from "@/components/MovieDrawer";
 import NavBar from "@/components/NavBar";
 import { useInterfaceZoom } from "@/lib/interfaceSize";
 import Browse from "@/pages/Browse";
-import MovieDetails from "@/pages/MovieDetails";
 import Search from "@/pages/Search";
 import Settings from "@/pages/Settings";
 
@@ -14,14 +14,22 @@ const Watch = lazy(() => import("@/pages/Watch"));
 // Every page but the player has the navigation bar (on top; its sections move to the
 // bottom on phones, hence the bottom padding). The pages are zoomed for TVs and very large
 // screens (see lib/interfaceSize.js); --ui-zoom lets vh sizes inside undo the zoom.
+// A movie opened on any of them shows in a drawer over it (`?movie=<id>`).
 function WithNavBar() {
   const zoom = useInterfaceZoom();
   return (
     <div style={{ zoom, "--ui-zoom": zoom }} className="pb-20 md:pb-0">
       <NavBar />
       <Outlet />
+      <MovieDrawer />
     </div>
   );
+}
+
+// Movie pages became a drawer on Home: old /movie/<id> links open that.
+function OldMoviePage() {
+  const { id } = useParams();
+  return <Navigate to={`/?movie=${encodeURIComponent(id)}`} replace />;
 }
 
 export default function App() {
@@ -34,7 +42,7 @@ export default function App() {
           <Route path="/api-streaming" element={<Browse source="api" />} />
           <Route path="/search" element={<Search />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/movie/:id" element={<MovieDetails />} />
+          <Route path="/movie/:id" element={<OldMoviePage />} />
         </Route>
         <Route
           path="/watch/:id"
