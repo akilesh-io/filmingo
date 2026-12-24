@@ -3,6 +3,7 @@ import { mediaUrl } from "@/api/catalog";
 import ListToggle from "./ListToggle";
 import useTvFocusable from "@/tv/useTvFocusable";
 import Rating from "@/components/Rating";
+import { episodeLabel } from "@/lib/playback";
 import { useSetting } from "@/lib/settings";
 import { CARD_HEIGHTS } from "./styles";
 import StillsPreview from "./StillsPreview";
@@ -112,6 +113,11 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
           />
         )}
         {preview && <StillsPreview movie={movie} />}
+        {movie.kind === "series" && (
+          <span className="absolute left-2 top-2 z-10 rounded-sm bg-ink-950/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            Series
+          </span>
+        )}
 
         {/* Landscape stills carry no title art: their title is always shown. Posters show it when grown. */}
         <div
@@ -125,6 +131,8 @@ export default function MovieCard({ movie, focusKey, onSelect, className = "" })
             {movie.title}
           </p>
           <p className="text-xs text-muted">
+            {/* Continue watching: the episode a series stopped in. */}
+            {movie.progress?.season != null && `${episodeLabel(movie.progress.season, movie.progress.episode)} · `}
             {movie.year} · <Rating value={movie.rating} />
           </p>
         </div>

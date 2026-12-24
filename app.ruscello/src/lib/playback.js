@@ -85,5 +85,10 @@ export const watchPath = (movieId, downloadId) => `/watch/${movieId}${downloadId
 // Online (embed player) playback. Its progress is saved with downloadId "stream:<playerId>",
 // so Resume knows to reopen the same player.
 export const watchOnlinePath = (movieId, streamId) => `/watch/${movieId}?stream=${encodeURIComponent(streamId)}`;
+// A series episode in an embed player.
+export const watchEpisodePath = (seriesId, streamId, season, episode) =>
+  `${watchOnlinePath(seriesId, streamId)}&season=${season}&episode=${episode}`;
+// "S2 E5"
+export const episodeLabel = (season, episode) => `S${season} E${episode}`;
 export const streamProgressId = (streamId) => `stream:${streamId}`;
 export const progressStreamId = (downloadId) => (downloadId?.startsWith("stream:") ? downloadId.slice(7) : null);

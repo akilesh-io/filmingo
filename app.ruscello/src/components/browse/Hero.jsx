@@ -38,6 +38,7 @@ function HeroBanner({ movie, onSelect }) {
         <h1 className="text-4xl font-bold text-white drop-shadow md:text-6xl short:text-4xl">{movie.title}</h1>
         <p className="text-white/85">
           <Rating value={movie.rating} className="font-semibold text-muted" /> · {movie.year}
+          {movie.kind === "series" && " · Series"}
           {movie.runtime && ` · ${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`}
           {movie.certification && ` · ${movie.certification}`} · {movie.genres.slice(0, 3).join(", ")}
         </p>

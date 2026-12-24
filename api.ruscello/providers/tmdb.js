@@ -3,25 +3,11 @@
 // links in torrents from a torrent catalogue by IMDb id (routes/v1.js).
 //
 // API quirks handled here:
-// - The key is either a v4 "API Read Access Token" (a JWT, sent as a Bearer header) or a
-//   v3 "API Key" (sent as ?api_key=). Neither is part of the cache key.
 // - Lists name genres by id, so the ids are mapped here (TMDB's ids are fixed).
 // - Lists have no runtime, certification or trailer: details do.
 // - Discover returns unreleased and barely-rated titles unless told not to.
-// - Pages stop at 500.
-const { cachedJson } = require("../lib/cachedJson");
-const { imagePath } = require("../lib/media");
-const { youtubeTrailer } = require("./trailer");
-const config = require("../config");
-
-const { apiUrl, imageUrl, apiKey } = config.catalogs.tmdb;
-const BASE_URL = apiUrl.replace(/\/+$/, "");
-const IMAGE_URL = imageUrl.replace(/\/+$/, "");
-const MAX_PAGE = 500;
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-
-const usesBearerToken = apiKey.includes(".");
+// Requests, images and trailers go through tmdbApi.js (shared with the series catalogue).
+const { apiKey, api, image, trailer, listPage: listPageOf, today, LANGUAGES, MINUTE, HOUR } = require("./tmdbApi");
 
 // TMDB genre ids. "Science Fiction" is called "Sci-Fi", as in the other catalogues, so a
 // search for one genre covers both.
@@ -47,22 +33,6 @@ const GENRES = {
   37: "Western",
 };
 const GENRE_IDS = Object.fromEntries(Object.entries(GENRES).map(([id, name]) => [name, id]));
-
-function api(path, params, ttlMs) {
-  const query = new URLSearchParams(
-    Object.entries(params)
-      .filter(([, v]) => v !== undefined && v !== null && v !== "")
-      .sort(([a], [b]) => a.localeCompare(b))
-  ).toString();
-  const cacheKey = `tmdb:${path}?${query}`;
-  if (usesBearerToken) {
-    return cachedJson(cacheKey, `${BASE_URL}${path}?${query}`, ttlMs, null, { Authorization: `Bearer ${apiKey}` });
-  }
-  const keyParam = `${query ? "&" : ""}api_key=${encodeURIComponent(apiKey)}`;
-  return cachedJson(cacheKey, `${BASE_URL}${path}?${query}${keyParam}`, ttlMs);
-}
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 // --- Home rows ---------------------------------------------------------------------------
 
@@ -94,9 +64,7 @@ function rowDefinitions() {
 
 // A page of TMDB list results, as { items, total, hasMore }.
 function listPage(data, page) {
-  const items = (data.results ?? []).filter(isShowable).map(summary);
-  const lastPage = Math.min(data.total_pages ?? 0, MAX_PAGE);
-  return { items, total: data.total_results ?? null, hasMore: page < lastPage };
+  return listPageOf(data, page, isShowable, summary);
 }
 
 // Leave out adult titles, ones with no picture to show on a card, and ones not released
@@ -118,7 +86,7 @@ const SORTS = {
 const searchOptions = {
   genres: Object.values(GENRES),
   qualities: [],
-  languages: ["en", "hi", "ta", "te", "ml", "kn", "bn", "mr", "ja", "ko", "zh", "fr", "es", "de", "it", "pt", "ru", "tr", "ar", "fa", "pl", "sv", "da", "no", "nl", "th", "id", "tl"],
+  languages: LANGUAGES,
   sorts: Object.keys(SORTS),
   minRating: true,
   year: true,
@@ -154,9 +122,6 @@ async function search({ query, genre, minRating, year, language, sort = "popular
 
 // --- Normalization -----------------------------------------------------------------------
 
-function image(size, path) {
-  return path ? imagePath(`${IMAGE_URL}/${size}${path}`) : null;
-}
 
 function summary(m) {
   const genreIds = m.genres ? m.genres.map((g) => g.id) : (m.genre_ids ?? []);
@@ -187,16 +152,6 @@ function certification(m) {
     if (rating) return rating;
   }
   return null;
-}
-
-// An official YouTube trailer first, then any YouTube trailer, then a teaser.
-function trailer(m) {
-  const videos = (m.videos?.results ?? []).filter((v) => v.site === "YouTube");
-  const best =
-    videos.find((v) => v.type === "Trailer" && v.official) ??
-    videos.find((v) => v.type === "Trailer") ??
-    videos.find((v) => v.type === "Teaser");
-  return youtubeTrailer(best?.key);
 }
 
 function details(m) {

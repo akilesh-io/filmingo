@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getMovie, getSimilar } from "@/api/catalog";
-import { pickDownload, watchOnlinePath, watchPath } from "@/lib/playback";
+import { episodeLabel, pickDownload, watchEpisodePath, watchOnlinePath, watchPath } from "@/lib/playback";
+import { findNextEpisode } from "@/lib/series";
 
 // How many of a movie's "More like this" to look through for one that can play.
 const CANDIDATES = 6;
@@ -39,25 +40,48 @@ export function useUpNextTiming() {
   };
 }
 
-// The movie to offer when this one ends ("Up next"): the first of its "More like this"
+// What to offer when this ends ("Up next"). For a movie: the first of its "More like this"
 // movies that can play the same way, a torrent version this device can play, or (with
-// `streamId`) the same online player. Looked up in the background while the movie plays.
-// Returns { movie, path } once found, otherwise null.
-export function useUpNext(movieId, streamId = null) {
-  const [found, setFound] = useState({ movieId: null, upNext: null });
+// `streamId`) the same online player. For a series episode (`season`, `episode`): the next
+// episode, in the same player. Looked up in the background while it plays.
+// Returns { movie, path, episode? } once found (`movie` is what the card shows: title,
+// picture, rating, year; `episode` the next episode's), otherwise null.
+export function useUpNext(movieId, streamId = null, season = null, episode = null) {
+  const [found, setFound] = useState({ key: null, upNext: null });
+  const key = `${movieId}/${season}/${episode}`;
 
   useEffect(() => {
     let cancelled = false;
-    findUpNext(movieId, streamId).then((upNext) => {
-      if (!cancelled) setFound({ movieId, upNext });
-    });
+    const lookup = season == null ? findUpNext(movieId, streamId) : findNextEpisodeToPlay(movieId, streamId, season, episode);
+    lookup
+      .catch(() => null)
+      .then((upNext) => {
+        if (!cancelled) setFound({ key: `${movieId}/${season}/${episode}`, upNext });
+      });
     return () => {
       cancelled = true;
     };
-  }, [movieId, streamId]);
+  }, [movieId, streamId, season, episode]);
 
-  // A lookup for an earlier movie doesn't count.
-  return found.movieId === movieId ? found.upNext : null;
+  // A lookup for an earlier movie or episode doesn't count.
+  return found.key === key ? found.upNext : null;
+}
+
+async function findNextEpisodeToPlay(seriesId, streamId, season, episode) {
+  const series = await getMovie(seriesId);
+  const next = await findNextEpisode(series, season, episode);
+  if (!next?.streams.some((s) => s.id === streamId)) return null;
+  return {
+    episode: next,
+    path: watchEpisodePath(seriesId, streamId, next.season, next.episode),
+    movie: {
+      title: `${series.title}: ${episodeLabel(next.season, next.episode)} · ${next.title}`,
+      thumb: next.stillLarge ?? next.still,
+      backdrop: series.backdrop,
+      rating: next.rating,
+      year: next.airDate ? Number(next.airDate.slice(0, 4)) : series.year,
+    },
+  };
 }
 
 async function findUpNext(movieId, streamId) {

@@ -13,6 +13,8 @@
 //                                                 every catalog that supports the filters
 //   GET /api/v1/movies/:id                        Details, with `stream` on each download and
 //                                                 `streams` (embed players, for API streaming)
+//   GET /api/v1/movies/:id/seasons/:season        { season, episodes: [Episode + streams] }: a
+//                                                 series' aired episodes in that season
 //   GET /api/v1/movies/:id/similar                { items }
 //   GET /api/v1/movies/:id/downloads/:dl.torrent  the .torrent file
 //   GET /api/v1/movies/:id/downloads/:dl/stream   the video, streamed from the torrent (Range)
@@ -32,9 +34,11 @@
 //   GET /api/v1/images/:key                       a provider image (cached)
 //
 // The viewer's own data (single user, no accounts; never cached):
-//   GET    /api/v1/me/movies/:id                  { inList, progress: { downloadId, position, duration } | null }
+//   GET    /api/v1/me/movies/:id                  { inList, progress: { downloadId, position, duration,
+//                                                 season, episode } | null } (season and episode
+//                                                 for a series: the episode last watched)
 //   PUT    /api/v1/me/list/:id, DELETE same      add to / remove from "My list"
-//   PUT    /api/v1/me/progress/:id               { position, duration, downloadId } (seconds)
+//   PUT    /api/v1/me/progress/:id               { position, duration, downloadId, season?, episode? }
 //   DELETE /api/v1/me/progress/:id
 // Home also lists personal rows (me.continue, me.list, me.because) when they have movies.
 const express = require("express");
@@ -86,11 +90,13 @@ const infoHashOf = (magnet) => /xt=urn:btih:([a-f0-9]{40})/i.exec(magnet ?? "")?
 
 // Details plus a `stream` path on each download that can be streamed (has a magnet).
 // A movie without downloads of its own (e.g. from TMDB) gets the torrents a torrent
-// catalogue has for the same IMDb id.
+// catalogue has for the same IMDb id. A series has neither: it plays episode by episode
+// (/seasons/:season).
 async function movieDetails(id) {
   const { provider, nativeId } = withCatalog(id);
   const movie = await provider.catalog.movie(nativeId);
   if (!movie) throw notFound("Movie not found");
+  if (movie.kind === "series") return { ...movie, streams: [], downloads: [] };
   const downloads = movie.downloads.length > 0 ? movie.downloads : await linkedDownloads(movie.imdbId);
   return {
     ...movie,
@@ -177,16 +183,28 @@ router.get("/home", async (req, res) => {
   if (source !== undefined && !["torrent", "api"].includes(source)) throw badRequest("source must be torrent or api");
   // The common home: personal rows, then every catalog's rows, the primary one first.
   // In a section, its own kind of catalogue comes first (TMDB before YTS under API streaming).
-  const shown = source
-    ? [...catalogs.filter((p) => p.source === source), ...catalogs.filter((p) => p.source !== source && inSection(p, source))]
-    : [primaryCatalog, ...catalogs.filter((p) => p !== primaryCatalog)];
+  // Catalogues of the same standing (TMDB's movies and series) take turns, row by row, so
+  // series don't wait below every movie row.
+  const rowsOf = (catalogList) => interleave(catalogList.map((p) => p.catalog.rows().map((r) => ({ id: `${p.id}.${r.key}`, title: r.title }))));
+  const rows = source
+    ? [...rowsOf(catalogs.filter((p) => p.source === source)), ...rowsOf(catalogs.filter((p) => p.source !== source && inSection(p, source)))]
+    : [...rowsOf([primaryCatalog]), ...rowsOf(catalogs.filter((p) => p !== primaryCatalog))];
   const mine = source ? [] : (await personalRows()).map((r) => ({ id: `me.${r.key}`, title: r.title }));
-  const rows = shown.flatMap((p) => p.catalog.rows().map((r) => ({ id: `${p.id}.${r.key}`, title: r.title })));
   // Hero: the first movie with a backdrop from the first row (shares that row's cached request).
   const first = rows[0] && (await resolveRowData(rows[0].id).catch(() => null));
   const hero = first?.items.find((m) => m.backdrop && m.summary) ?? first?.items[0] ?? null;
   res.json({ hero, rows: [...mine, ...rows] });
 });
+
+// [[a1, a2, a3], [b1]] -> [a1, b1, a2, a3]
+function interleave(lists) {
+  const result = [];
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  for (let i = 0; i < longest; i++) {
+    for (const list of lists) if (i < list.length) result.push(list[i]);
+  }
+  return result;
+}
 
 // Torrent streaming lists torrent catalogues; API streaming lists API catalogues and any
 // other catalogue whose movies an embed player can play (by IMDb or TMDB id).
@@ -275,10 +293,11 @@ router.get("/search", async (req, res) => {
   const results = await Promise.all(
     catalogs.filter((p) => p.catalog.search && supports(p, filters)).map((p) => p.catalog.search(filters, page))
   );
+  // Catalogues take turns, so each one's best matches (a series among movies) come early.
   // A provider's list can shift between the pages it fetches (new movies arrive), so the same
   // movie may come back twice: keep the first.
   const seen = new Set();
-  const items = results.flatMap((r) => r.items).filter((m) => !seen.has(m.id) && seen.add(m.id));
+  const items = interleave(results.map((r) => r.items)).filter((m) => !seen.has(m.id) && seen.add(m.id));
   prefetchDetails(items);
   res.json({
     items,
@@ -290,6 +309,19 @@ router.get("/search", async (req, res) => {
 
 router.get("/movies/:id", async (req, res) => {
   res.json(await movieDetails(req.params.id));
+});
+
+router.get("/movies/:id/seasons/:season", async (req, res) => {
+  const { provider, nativeId } = withCatalog(req.params.id);
+  const season = Number(req.params.season);
+  if (!provider.catalog.episodes || !Number.isInteger(season) || season < 0 || season > 9999) throw notFound("Season not found");
+  const [series, episodes] = await Promise.all([movieDetails(req.params.id), provider.catalog.episodes(nativeId, season)]);
+  if (!episodes) throw notFound("Season not found");
+  const ids = { imdbId: series.imdbId, tmdbId: series.tmdbId };
+  res.json({
+    season,
+    episodes: episodes.map((e) => ({ ...e, streams: streamsFor({ ...ids, season: e.season, episode: e.episode }) })),
+  });
 });
 
 router.get("/movies/:id/similar", async (req, res) => {
@@ -376,11 +408,15 @@ router.delete("/me/list/:id", (req, res) => {
 });
 
 router.put("/me/progress/:id", express.json(), async (req, res) => {
-  const { position, duration, downloadId } = req.body ?? {};
+  const { position, duration, downloadId, season, episode } = req.body ?? {};
   const valid = (n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n < 24 * 3600;
   if (!valid(position) || (duration != null && !valid(duration))) throw badRequest("position and duration must be seconds");
   if (downloadId != null && (typeof downloadId !== "string" || downloadId.length > 100)) throw badRequest("invalid downloadId");
-  me.saveProgress(await movieDetails(req.params.id), { position, duration, downloadId });
+  const episodeNumber = (n) => n == null || (Number.isInteger(n) && n >= 0 && n <= 99999);
+  if (!episodeNumber(season) || !episodeNumber(episode) || (season == null) !== (episode == null)) {
+    throw badRequest("season and episode must be given together, as whole numbers");
+  }
+  me.saveProgress(await movieDetails(req.params.id), { position, duration, downloadId, season, episode });
   res.json(me.movieState(req.params.id));
 });
 

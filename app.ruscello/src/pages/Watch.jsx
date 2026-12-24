@@ -1,12 +1,12 @@
 import { Suspense, use, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon } from "@primer/octicons-react";
-import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
+import { getMovie, getMyState, getSeason, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import EmbedPlayer from "@/components/EmbedPlayer";
 import Player from "@/components/player/Player";
 import UpNextCard from "@/components/player/UpNextCard";
-import { canPlay, pickDownload, streamProgressId } from "@/lib/playback";
+import { canPlay, episodeLabel, pickDownload, streamProgressId } from "@/lib/playback";
 import { useUpNext, useUpNextTiming } from "@/lib/upNext";
 import { setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
@@ -19,7 +19,8 @@ import useTvFocusable from "@/tv/useTvFocusable";
 // not to play here (e.g. 4K HEVC in MKV on a desktop browser), the next one starts instead:
 // `skip` lists the versions that failed, `switched` the quality that did (for a notice).
 // /watch/:id?stream=<playerId>: play it online in that embed player (API streaming).
-// Both resume from saved progress.
+// /watch/:id?stream=<playerId>&season=<n>&episode=<n>: a series episode, online.
+// All resume from saved progress.
 export default function Watch() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -29,12 +30,14 @@ export default function Watch() {
   useBackKey(goBack);
 
   const streamId = searchParams.get("stream");
+  const season = numberParam(searchParams.get("season"));
+  const episode = numberParam(searchParams.get("episode"));
   if (streamId) {
     return (
       <div className="fixed inset-0 bg-black text-white">
         <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
           <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
-            <WatchOnline key={id} id={id} streamId={streamId} onBack={goBack} />
+            <WatchOnline key={`${id}/${season}/${episode}`} id={id} streamId={streamId} season={season} episode={episode} onBack={goBack} />
           </Suspense>
         </ErrorBoundary>
       </div>
@@ -70,6 +73,8 @@ export default function Watch() {
   );
 }
 
+const numberParam = (value) => (value != null && /^\d{1,5}$/.test(value) ? Number(value) : null);
+
 function PageBackButton({ onBack }) {
   return (
     <TvButton
@@ -87,26 +92,42 @@ function PageBackButton({ onBack }) {
 // corner. Down or Right on Back hands the remote to the player; keys pressed while the player
 // has it never reach the page, so the page takes it back when the player reports a pause or
 // the end (or on a click outside it).
-function WatchOnline({ id, streamId, onBack }) {
+function WatchOnline({ id, streamId, season, episode, onBack }) {
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
-  const startAt = progress?.downloadId === streamProgressId(streamId) ? progress.position : 0;
+  const isEpisode = movie.kind === "series" && season != null && episode != null;
+  const episodeInfo = isEpisode ? use(getSeason(id, season)).episodes.find((e) => e.episode === episode) : null;
+  const stream = (isEpisode ? episodeInfo?.streams : movie.streams)?.find((s) => s.id === streamId);
+  const title = isEpisode ? `${movie.title}: ${episodeLabel(season, episode)}${episodeInfo ? ` · ${episodeInfo.title}` : ""}` : movie.title;
+  const samePlace = progress?.downloadId === streamProgressId(streamId) && (!isEpisode || (progress.season === season && progress.episode === episode));
+  const startAt = samePlace ? progress.position : 0;
   // Saving progress drops the cached state read above, so this component must not render
   // again while playing (it would load it again, showing "Loading…" in place of the player):
   // everything that changes during playback lives in OnlinePlayback.
-  return <OnlinePlayback movie={movie} streamId={streamId} startAt={startAt} onBack={onBack} />;
+  return (
+    <OnlinePlayback
+      movie={movie}
+      stream={stream}
+      streamId={streamId}
+      title={title}
+      episode={isEpisode ? { season, episode } : null}
+      startAt={startAt}
+      onBack={onBack}
+    />
+  );
 }
 
-function OnlinePlayback({ movie, streamId, startAt, onBack }) {
+// Past this share of an episode, the saved place moves on to the start of the next one.
+const EPISODE_FINISHED_AT = 0.95;
+
+function OnlinePlayback({ movie, stream, streamId, title, episode, startAt, onBack }) {
   const navigate = useNavigate();
   const [playing, setPlaying] = useState(false);
-  const upNext = useUpNext(movie.id, streamId);
+  const upNext = useUpNext(movie.id, streamId, episode?.season, episode?.episode);
   const upNextTiming = useUpNextTiming();
   const showingUpNext = Boolean(upNext) && upNextTiming.showing;
   const playerRef = useRef(null);
   const [playerHasRemote, setPlayerHasRemote] = useState(false);
-  const stream = movie.streams?.find((s) => s.id === streamId);
-
   useEffect(() => {
     setFocus("WATCH_BACK");
   }, []);
@@ -117,10 +138,18 @@ function OnlinePlayback({ movie, streamId, startAt, onBack }) {
     if (showingUpNext) playerRef.current?.release();
   }, [showingUpNext]);
 
-  const save = (position, duration) =>
-    saveProgress(movie.id, { position, duration, downloadId: streamProgressId(stream.id) }).catch(() => {
+  const save = (position, duration) => {
+    const downloadId = streamProgressId(stream.id);
+    let progress = { position, duration, downloadId, ...episode };
+    // A finished episode: the series continues from the start of the next one.
+    const finished = duration > 0 && position >= duration * EPISODE_FINISHED_AT;
+    if (episode && finished && upNext?.episode) {
+      progress = { position: 0, duration: null, downloadId, season: upNext.episode.season, episode: upNext.episode.episode };
+    }
+    saveProgress(movie.id, progress).catch(() => {
       // Losing one progress update is harmless; the next one retries.
     });
+  };
 
   return (
     <>
@@ -128,7 +157,7 @@ function OnlinePlayback({ movie, streamId, startAt, onBack }) {
         <EmbedPlayer
           key={stream.id}
           stream={stream}
-          title={movie.title}
+          title={title}
           startAt={startAt}
           onProgress={save}
           onPlayerEvent={({ event, position, duration }) => {
@@ -139,7 +168,7 @@ function OnlinePlayback({ movie, streamId, startAt, onBack }) {
           playerRef={playerRef}
         />
       ) : (
-        <p className="p-24 text-xl text-muted">{movie.title} isn't available to watch online.</p>
+        <p className="p-24 text-xl text-muted">{title} isn't available to watch online.</p>
       )}
       <OverlayBackButton
         onBack={onBack}

@@ -4,7 +4,7 @@
 const config = require("../config");
 const { refusesSandbox } = require("../lib/sandboxCheck");
 
-const ID_FIELDS = { imdbId: /^tt\d{5,10}$/, tmdbId: /^\d{1,9}$/ };
+const ID_FIELDS = { imdbId: /^tt\d{5,10}$/, tmdbId: /^\d{1,9}$/, season: /^\d{1,4}$/, episode: /^\d{1,5}$/ };
 
 function enabledPlayers() {
   return config.players.filter((p) => p.enabled !== false);
@@ -53,7 +53,8 @@ function startBackgroundJobs() {
   checkSandboxes();
 }
 
-// Fill a template's {imdbId}/{tmdbId}; null when the movie lacks one it needs.
+// Fill a template's {imdbId}/{tmdbId} (and {season}/{episode}); null when the movie lacks
+// one it needs.
 function fill(template, ids) {
   let missing = false;
   const url = template.replace(/\{(\w+)\}/g, (_, field) => {
@@ -64,11 +65,14 @@ function fill(template, ids) {
   return missing ? null : url;
 }
 
-// The streams a movie can be watched through: [{ id, name, type: "embed", url, startParam,
-// events, sandbox }], in config order. `ids` is { imdbId, tmdbId } (either may be missing).
+// The streams a movie, or a series episode, can be watched through: [{ id, name, type:
+// "embed", url, startParam, events, sandbox }], in config order. `ids` is { imdbId, tmdbId }
+// (either may be missing); for an episode, also { season, episode }, which picks the
+// players' `tvUrl`.
 function streamsFor(ids) {
+  const isEpisode = ids.season != null;
   return enabledPlayers().flatMap((p) => {
-    const templates = [p.movieUrl].flat();
+    const templates = [isEpisode ? p.tvUrl : p.movieUrl].flat().filter(Boolean);
     const base = templates.map((t) => fill(t, ids)).find(Boolean);
     if (!base) return [];
     const url = new URL(base);

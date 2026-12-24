@@ -21,6 +21,7 @@
 //       similar(nativeId): Summary[]
 //       findByImdbId?(imdbId): Details | null   // lets catalogues without files link to
 //                                               // this one's downloads (torrent catalogues)
+//       episodes?(nativeId, season): Episode[] | null   // series catalogues
 //     },
 //     downloads?: {                 // files behind Details.downloads[].file
 //       file(nativeId, downloadId): { url, filename, contentType } | null
@@ -46,12 +47,17 @@
 //            downloads: [{ id, quality, kind, codec, audioChannels, size, sizeBytes,
 //                          seeds, peers, uploadedAt, magnet, file }] }
 // (routes/v1.js adds `stream` to each download and `streams` for embed players.)
+// A series (a series catalogue's Summary and Details have `kind: "series"`; movies have no
+// `kind`) has no downloads, and its Details add { status, seasons: [{ number, name,
+// episodeCount, year, poster }] }, aired seasons without "Specials". Episodes are listed per
+// season: Episode: { season, episode, title, summary, still, stillLarge, runtime, airDate,
+// rating } (routes/v1.js adds `streams`).
 // Image fields and `file` are /api/v1 paths (relative to the API origin), or null.
 const { allowHosts } = require("../lib/media");
 const config = require("../config");
 
 // A provider can switch itself off (e.g. TMDB without an API key) with `enabled: false`.
-const ALL_PROVIDERS = [require("./yts"), require("./tmdb")];
+const ALL_PROVIDERS = [require("./yts"), require("./tmdb"), require("./tmdbTv")];
 const PROVIDERS = ALL_PROVIDERS.filter((p) => p.enabled !== false);
 for (const p of ALL_PROVIDERS.filter((p) => p.enabled === false)) {
   console.warn(`[providers] ${p.name} is off: ${p.disabledReason ?? "disabled"}`);

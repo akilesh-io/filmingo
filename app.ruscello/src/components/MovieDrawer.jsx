@@ -2,12 +2,24 @@ import { Suspense, use, useEffect, useEffectEvent, useRef, useState } from "reac
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, CopyIcon, DownloadIcon, GlobeIcon, PlayIcon, PlusIcon, XIcon } from "@primer/octicons-react";
-import { addToList, getMovie, getMyState, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
+import { addToList, getMovie, getMyState, getSeason, getSimilar, mediaUrl, removeFromList } from "@/api/catalog";
+import SeriesEpisodes from "@/components/SeriesEpisodes";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { MovieRowSkeleton, MovieRowView } from "@/components/browse/MovieRow";
 import { primaryButton, secondaryButton } from "@/components/browse/styles";
 import { useMovieDrawer } from "@/lib/movieDrawer";
-import { canPlay, formatTime, pickDownload, streamProgressId, watchOnlinePath, watchPath } from "@/lib/playback";
+import {
+  canPlay,
+  episodeLabel,
+  formatTime,
+  pickDownload,
+  progressStreamId,
+  streamProgressId,
+  watchEpisodePath,
+  watchOnlinePath,
+  watchPath,
+} from "@/lib/playback";
+import { startingEpisode } from "@/lib/series";
 import { FocusContext, setFocus } from "@/tv/navigation";
 import { getRemoteAction } from "@/tv/remoteKeys";
 import TvButton from "@/tv/TvButton";
@@ -107,6 +119,10 @@ function Details({ id, onShowMovie }) {
   const mine = use(getMyState(id));
   const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true, ...SCROLL_TO_DRAWER_TOP });
   const hours = Math.floor(movie.runtime / 60);
+  // A series plays episode by episode: the one it continues from, in the player last used.
+  const isSeries = movie.kind === "series";
+  const start = isSeries ? startingEpisode(movie, mine.progress) : null;
+  const nextUp = start ? seriesEpisodeToPlay(movie, use(getSeason(id, start.season)), start, mine.progress) : null;
 
   return (
     <>
@@ -121,7 +137,8 @@ function Details({ id, onShowMovie }) {
             <h2 className="pr-12 text-3xl font-bold md:text-5xl short:text-2xl">{movie.title}</h2>
             <p className="text-lg text-muted">
               <Rating value={movie.rating} className="font-semibold text-muted" /> · {movie.year}
-              {movie.runtime && ` · ${hours ? `${hours}h ` : ""}${movie.runtime % 60}m`}
+              {isSeries && ` · ${movie.seasons.length} ${movie.seasons.length === 1 ? "season" : "seasons"}`}
+              {!isSeries && movie.runtime && ` · ${hours ? `${hours}h ` : ""}${movie.runtime % 60}m`}
               {movie.certification && ` · ${movie.certification}`}
               {movie.language && ` · ${movie.language.toUpperCase()}`}
             </p>
@@ -129,7 +146,11 @@ function Details({ id, onShowMovie }) {
 
             <FocusContext.Provider value={focusKey}>
               <div ref={ref} className="flex flex-wrap gap-3">
-                <PlayButtons movie={movie} progress={mine.progress} preferOnline={preferOnline} />
+                {isSeries ? (
+                  nextUp && <SeriesPlayButton series={movie} nextUp={nextUp} progress={mine.progress} />
+                ) : (
+                  <PlayButtons movie={movie} progress={mine.progress} preferOnline={preferOnline} />
+                )}
                 <ListButton movieId={movie.id} inList={mine.inList} />
               </div>
             </FocusContext.Provider>
@@ -145,7 +166,20 @@ function Details({ id, onShowMovie }) {
         </div>
       </section>
 
-      {(movie.streams?.length ?? 0) > 1 && <OnlinePlayers movie={movie} />}
+      {start && <SeriesEpisodes series={movie} start={start} progress={mine.progress} />}
+
+      {(movie.streams?.length ?? 0) > 1 && (
+        <OnlinePlayers players={movie.streams.map((stream) => ({ stream, path: watchOnlinePath(movie.id, stream.id) }))} />
+      )}
+      {(nextUp?.episode.streams.length ?? 0) > 1 && (
+        <OnlinePlayers
+          title={`Online players for ${episodeLabel(nextUp.episode.season, nextUp.episode.episode)}`}
+          players={nextUp.episode.streams.map((stream) => ({
+            stream,
+            path: watchEpisodePath(movie.id, stream.id, nextUp.episode.season, nextUp.episode.episode),
+          }))}
+        />
+      )}
 
       {movie.downloads.length > 0 && <Downloads movie={movie} />}
 
@@ -218,19 +252,48 @@ function ListButton({ movieId, inList: initial }) {
   );
 }
 
-// Every embed player that has the movie, when there's more than one: "Watch online" plays the
-// first (or the one last watched with), and these are the others to try when it doesn't work.
-// A player that reports no playback (`events`) can't save the place or offer Up next.
-function OnlinePlayers({ movie }) {
+// The episode a series' Play button starts, and in which player: the saved episode (else
+// S1 E1), in the player last used (else the first). { episode, stream } or null.
+function seriesEpisodeToPlay(series, season, start, progress) {
+  const episode = season.episodes.find((e) => e.episode === start.episode) ?? season.episodes[0];
+  if (!episode) return null;
+  const lastPlayerId = progressStreamId(progress?.downloadId);
+  const stream = episode.streams.find((s) => s.id === lastPlayerId) ?? episode.streams[0];
+  return stream ? { episode, stream } : null;
+}
+
+// "Play S1 E1", or "Resume S2 E3 from 12:34" when that episode was started.
+function SeriesPlayButton({ series, nextUp, progress }) {
+  const navigate = useNavigate();
+  const { episode, stream } = nextUp;
+  const label = episodeLabel(episode.season, episode.episode);
+  const startedThisOne = progress?.season === episode.season && progress.episode === episode.episode && progress.position >= 5;
+  return (
+    <TvButton
+      focusKey="DETAILS_PLAY"
+      {...SCROLL_TO_DRAWER_TOP}
+      className={primaryButton}
+      onClick={() => navigate(watchEpisodePath(series.id, stream.id, episode.season, episode.episode))}
+    >
+      <PlayIcon size={24} /> {startedThisOne ? `Resume ${label} from ${formatTime(progress.position)}` : `Play ${label}`}
+    </TvButton>
+  );
+}
+
+// Every embed player that has the movie (or the series' next episode), when there's more than
+// one: "Watch online" plays the first (or the one last watched with), and these are the others
+// to try when it doesn't work. A player that reports no playback (`events`) can't save the
+// place or offer Up next. `players`: [{ stream, path }].
+function OnlinePlayers({ players, title = "Online players" }) {
   const navigate = useNavigate();
   const { ref, focusKey } = useTvFocusable({ focusKey: "DETAILS_PLAYERS", saveLastFocusedChild: true });
 
   return (
     <section className="space-y-3 px-6 pb-10 md:px-12">
-      <h2 className="text-xl font-semibold">Online players</h2>
+      <h2 className="text-xl font-semibold">{title}</h2>
       <FocusContext.Provider value={focusKey}>
         <ul ref={ref} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {movie.streams.map((stream) => (
+          {players.map(({ stream, path }) => (
             <li key={stream.id} className="flex items-center gap-4 rounded-lg bg-ink-900 p-4">
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">{stream.name}</p>
@@ -239,7 +302,7 @@ function OnlinePlayers({ movie }) {
               <TvButton
                 aria-label={`Watch online with ${stream.name}`}
                 className="rounded-md bg-ink-800 p-3 hover:bg-ink-700"
-                onClick={() => navigate(watchOnlinePath(movie.id, stream.id))}
+                onClick={() => navigate(path)}
               >
                 <PlayIcon size={24} />
               </TvButton>

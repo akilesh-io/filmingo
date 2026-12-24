@@ -39,6 +39,8 @@ module.exports = {
   //   enabled     false hides it without deleting it
   //   movieUrl    the movie page, with {imdbId} (tt…) or {tmdbId} filled in; give
   //               several templates as an array to fall back between id types
+  //   tvUrl       the same for a series episode, also with {season} and {episode}; a
+  //               player without it isn't offered for series
   //   params      added to every URL
   //   startParam  the query parameter for the start position in seconds, if any
   //   events      how the player reports playback to the page (postMessage format), so
@@ -54,6 +56,9 @@ module.exports = {
       enabled: true,
       // vidy.st redirects to www., and a redirect stops the iframe from autoplaying.
       movieUrl: ["https://www.vidy.st/movie/{imdbId}", "https://www.vidy.st/movie/{tmdbId}"],
+      // Series by TMDB id (its docs). Its own next-episode options (nextEpisode,
+      // autoplayNextEpisode) stay off: the app picks episodes, so it knows which one plays.
+      tvUrl: "https://www.vidy.st/tv/{tmdbId}/{season}/{episode}",
       params: { color: "1F80E0", autoplay: "true" },
       startParam: "progress",
       events: "vidy",
@@ -66,6 +71,7 @@ module.exports = {
       enabled: true,
       // https://vidsrc.to/#api: IMDb ids (with tt) or TMDB ids.
       movieUrl: ["https://vidsrc.to/embed/movie/{imdbId}", "https://vidsrc.to/embed/movie/{tmdbId}"],
+      tvUrl: ["https://vidsrc.to/embed/tv/{imdbId}/{season}/{episode}", "https://vidsrc.to/embed/tv/{tmdbId}/{season}/{episode}"],
       // It takes no start position and posts no playback events, so it can't resume, save
       // the place or offer Up next.
       startParam: null,

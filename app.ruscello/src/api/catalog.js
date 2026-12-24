@@ -44,6 +44,9 @@ export function searchMovies(filters, page = 1) {
 export const getMovie = (id) => get(`/movies/${encodeURIComponent(id)}`);
 // { items }
 export const getSimilar = (id) => get(`/movies/${encodeURIComponent(id)}/similar`);
+// A series' season: { season, episodes: [{ season, episode, title, summary, still,
+// stillLarge, runtime, airDate, rating, streams }] } (aired episodes, in order).
+export const getSeason = (id, season) => get(`/movies/${encodeURIComponent(id)}/seasons/${season}`);
 
 // --- The viewer's own data (My list, progress). Changing it refreshes personal views. ----
 
@@ -75,8 +78,9 @@ async function send(method, path, body) {
 export const addToList = (id) => send("PUT", `/me/list/${encodeURIComponent(id)}`);
 export const removeFromList = (id) => send("DELETE", `/me/list/${encodeURIComponent(id)}`);
 // Seconds. Watched past 95% counts as finished (leaves "Continue watching").
-export const saveProgress = (id, { position, duration, downloadId }) =>
-  send("PUT", `/me/progress/${encodeURIComponent(id)}`, { position, duration, downloadId });
+// A series' progress also names the episode (`season`, `episode`).
+export const saveProgress = (id, { position, duration, downloadId, season, episode }) =>
+  send("PUT", `/me/progress/${encodeURIComponent(id)}`, { position, duration, downloadId, season, episode });
 
 // Live torrent progress for the player's buffering screen (never cached).
 export async function getStreamStatus(statusPath) {
