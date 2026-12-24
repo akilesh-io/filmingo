@@ -1,6 +1,6 @@
 import { Suspense, use, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeftIcon, ScreenFullIcon } from "@primer/octicons-react";
+import { ArrowLeftIcon } from "@primer/octicons-react";
 import { getMovie, getMyState, mediaUrl, saveProgress } from "@/api/catalog";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import EmbedPlayer from "@/components/EmbedPlayer";
@@ -9,6 +9,7 @@ import { canPlay, pickDownload, streamProgressId } from "@/lib/playback";
 import { setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
+import useTvFocusable from "@/tv/useTvFocusable";
 
 // /watch/:id?dl=<downloadId>[&t=<seconds>]: stream a movie's torrent. Without `dl` (or if
 // it's unknown) the best version this device can play is picked. `t` starts at that time
@@ -26,7 +27,7 @@ export default function Watch() {
   const streamId = searchParams.get("stream");
   if (streamId) {
     return (
-      <div className="fixed inset-0 flex flex-col bg-black text-white">
+      <div className="fixed inset-0 bg-black text-white">
         <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
           <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
             <WatchOnline id={id} streamId={streamId} onBack={goBack} />
@@ -55,9 +56,10 @@ export default function Watch() {
   );
 }
 
-// The movie in an embed player, under a slim bar with Back and a button that hands the remote
-// to the player. Keys pressed while the player has it never reach the page, so the page
-// takes it back when the player reports a pause or the end (or on a click outside it).
+// The movie in an embed player, full screen, with only a Back button over its top-left
+// corner. Down or Right on Back hands the remote to the player; keys pressed while the player
+// has it never reach the page, so the page takes it back when the player reports a pause or
+// the end (or on a click outside it).
 function WatchOnline({ id, streamId, onBack }) {
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
@@ -77,41 +79,49 @@ function WatchOnline({ id, streamId, onBack }) {
 
   return (
     <>
-      <div className="flex h-16 shrink-0 items-center gap-4 bg-ink-950 px-4">
-        <TvButton focusKey="WATCH_BACK" aria-label="Back" className="rounded-full p-3 hover:bg-ink-700" onClick={onBack}>
-          <ArrowLeftIcon size={24} />
-        </TvButton>
-        <p className="min-w-0 flex-1 truncate text-lg font-semibold">
-          {movie.title} <span className="font-normal text-muted">· {stream ? `Online on ${stream.name}` : "Online"}</span>
-        </p>
-        {stream && (
-          // Kept mounted while the player has the remote (only its label changes), so focus
-          // is still on it when the remote comes back.
-          <TvButton
-            focusKey="WATCH_PLAYER"
-            className={`inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold uppercase tracking-wider ${
-              playerHasRemote ? "text-muted" : "bg-white/10 hover:bg-white/20"
-            }`}
-            onClick={() => playerRef.current?.focus()}
-          >
-            {playerHasRemote ? (
-              "Pause the movie to use these buttons"
-            ) : (
-              <>
-                <ScreenFullIcon size={16} /> Player controls
-              </>
-            )}
-          </TvButton>
-        )}
-      </div>
-      <div className="relative flex-1">
-        {stream ? (
-          <EmbedPlayer key={stream.id} stream={stream} title={movie.title} startAt={startAt} onProgress={save} onRemoteChange={setPlayerHasRemote} playerRef={playerRef} />
-        ) : (
-          <p className="p-12 text-xl text-muted">{movie.title} isn't available to watch online.</p>
-        )}
-      </div>
+      {stream ? (
+        <EmbedPlayer key={stream.id} stream={stream} title={movie.title} startAt={startAt} onProgress={save} onRemoteChange={setPlayerHasRemote} playerRef={playerRef} />
+      ) : (
+        <p className="p-24 text-xl text-muted">{movie.title} isn't available to watch online.</p>
+      )}
+      <OverlayBackButton
+        onBack={onBack}
+        onGiveRemote={stream ? () => playerRef.current?.focus() : null}
+        playerHasRemote={playerHasRemote}
+      />
     </>
+  );
+}
+
+// Back, floating over the top-left of the embed player, just below where players put their
+// own title (vidy's covers the first ~75px), so the two don't overlap. It is the page's only focusable
+// element, so it also hands the remote to the player: Down or Right (`onGiveRemote`).
+// While the player has the remote it fades back, out of the way of the picture.
+function OverlayBackButton({ onBack, onGiveRemote, playerHasRemote }) {
+  const { ref } = useTvFocusable({
+    focusKey: "WATCH_BACK",
+    onArrowPress: (direction) => {
+      if (onGiveRemote && (direction === "down" || direction === "right")) {
+        onGiveRemote();
+        return false;
+      }
+      return true;
+    },
+  });
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label="Back"
+      title="Back"
+      onClick={onBack}
+      className={`fixed left-10 top-24 z-50 rounded-full bg-black/50 p-3 transition-opacity hover:bg-ink-700 hover:opacity-100 ${
+        playerHasRemote ? "opacity-40" : "opacity-100"
+      }`}
+    >
+      <ArrowLeftIcon size={24} />
+    </button>
   );
 }
 
