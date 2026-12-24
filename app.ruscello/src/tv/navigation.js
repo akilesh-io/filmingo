@@ -1,5 +1,6 @@
 import { init, SpatialNavigation } from "@noriginmedia/norigin-spatial-navigation-core";
 import { isEditable, registerTizenKeys } from "./remoteKeys";
+import { enterContainersAtNearestChild } from "./nearestOnEnter";
 
 // Key listeners for the library's default (offset-based) layout adapter. They replace the
 // built-in ones only to ignore keys typed into text fields, so arrows and Enter edit the
@@ -57,6 +58,7 @@ export function initNavigation() {
     visualDebug: debug,
   });
 
+  enterContainersAtNearestChild();
   registerTizenKeys();
 
 }

@@ -6,8 +6,8 @@ import { useSetting } from "@/lib/settings";
 import MovieCard from "./MovieCard";
 import { CARD_HEIGHTS } from "./styles";
 
-// A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container that
-// remembers its last focused card, so moving up/down between rows returns to it.
+// A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container:
+// moving up or down into it lands on the card nearest the one focus came from (tv/nearestOnEnter.js).
 // Empty rows render nothing (and register no focus container).
 export function MovieRowView(props) {
   return props.movies.length ? <RowContent {...props} /> : null;
@@ -21,8 +21,9 @@ function RowContent({ rowKey, title, movies, onSelect }) {
       <h2 className="px-6 text-xl font-semibold text-white md:px-12">{title}</h2>
       <FocusContext.Provider value={focusKey}>
         {/* `relative` makes this the cards' offset parent, so navigation accounts for its scroll.
-            py-6: room for a card growing 10% on hover or focus, with its focus ring. */}
-        <div ref={ref} className="no-scrollbar relative flex gap-3 overflow-x-auto px-6 py-6 md:px-12">
+            py-6: room for a card growing 10% on hover or focus, with its focus ring; scroll-px keeps
+            that room at the sides when a card is scrolled into view. */}
+        <div ref={ref} className="no-scrollbar relative flex scroll-px-6 gap-3 overflow-x-auto px-6 py-6 md:scroll-px-12 md:px-12">
           {movies.map((movie) => (
             <MovieCard
               key={movie.id}
