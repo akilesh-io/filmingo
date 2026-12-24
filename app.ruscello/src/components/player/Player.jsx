@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import shaka from "shaka-player";
 import {
   ArrowLeftIcon,
+  DeviceMobileIcon,
   GearIcon,
   MuteIcon,
   PauseIcon,
@@ -25,6 +26,7 @@ import SeekBar from "./SeekBar";
 import SettingsPanel from "./SettingsPanel";
 import useAudioDelay from "./useAudioDelay";
 import useGestures from "./useGestures";
+import useScreenRotation from "./useScreenRotation";
 import useSubtitles from "./useSubtitles";
 
 export const PLAY_FOCUS_KEY = "PLAYER_PLAY";
@@ -102,6 +104,7 @@ export default function Player({
   const subtitleSize = useSetting("subtitleSize");
   const subtitles = useSubtitles(subtitlesPath);
   const format = useVideoFormat(infoPath);
+  const rotation = useScreenRotation(rootRef);
   const [showNotice, setShowNotice] = useState(Boolean(notice));
   useAudioDelay(videoRef, audioDelay);
   const { ref, focusKey } = useTvFocusable({
@@ -423,7 +426,18 @@ export default function Player({
           <FocusContext.Provider value={focusKey}>
             {/* Three columns, so play stays in the exact centre: the side columns share the rest. */}
             <div ref={ref} className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
-              <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-3">
+                {/* Phones and tablets only. The icon shows the way the screen will turn. */}
+                {rotation.available && (
+                  <TvButton
+                    focusKey="PLAYER_ROTATE"
+                    aria-label={rotation.landscape ? "Rotate to portrait" : "Rotate to landscape"}
+                    className={`${controlButton} shrink-0`}
+                    onClick={rotation.rotate}
+                  >
+                    <DeviceMobileIcon size={24} className={rotation.landscape ? "" : "rotate-90"} />
+                  </TvButton>
+                )}
                 {subtitles.error && <p className="hidden truncate pr-4 text-sm text-danger-soft md:block">{subtitles.error}</p>}
               </div>
               <div className="flex items-center gap-1 md:gap-4">

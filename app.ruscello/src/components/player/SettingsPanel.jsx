@@ -14,8 +14,10 @@ const SUBTITLE_SIZES = [
 const signed = (s) => `${s > 0 ? "+" : s < 0 ? "−" : ""}${Math.abs(s).toFixed(1)} s`;
 
 // The player's settings: subtitles (track, file from the device, timing, size), sound
-// (track, timing) and version. A panel on the right with Close at its top left; a focus
-// boundary, so the remote stays inside; Back or Close closes it.
+// (track, timing) and version. A side panel on the right, with a round Close button
+// floating just outside its top-left corner (it stays there while the panel scrolls; on
+// phones the panel leaves room for it). A focus boundary, so the remote stays inside;
+// Back or Close closes it.
 //
 // subtitles: { tracks: [{ id, label }], selected, loading, onSelect(id | ""), onLoadFile(File),
 //              delay, onDelay(seconds), size, onSize(size) }
@@ -40,27 +42,27 @@ export default function SettingsPanel({ subtitles, audio, versions, onClose }) {
   }, []);
 
   return (
+    // Spans the screen only to lay out the button beside the panel: clicks on its empty
+    // part go through to the player (pointer-events-none).
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Player settings"
-      className="absolute inset-y-0 right-0 z-30 w-full max-w-md bg-ink-950/95 shadow-2xl backdrop-blur"
+      className="pointer-events-none absolute inset-0 z-30 flex justify-end"
     >
       <FocusContext.Provider value={focusKey}>
-        <div ref={ref} className="flex h-full flex-col">
-          <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
-            <TvButton
-              focusKey="PS_CLOSE"
-              aria-label="Close settings"
-              className="round-focus flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"
-              onClick={onClose}
-            >
-              <XIcon size={20} />
-            </TvButton>
-            <h2 className="text-xl font-semibold text-white">Settings</h2>
-          </div>
-          {/* `relative`: the offset parent, so navigation accounts for this list's scroll. */}
-          <div className="relative flex-1 divide-y divide-white/10 overflow-y-auto px-6">
+        <div ref={ref} className="flex w-full justify-end">
+          <TvButton
+            focusKey="PS_CLOSE"
+            aria-label="Close settings"
+            className="round-focus pointer-events-auto mx-3 mt-4 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-950/90 text-white shadow-lg hover:bg-ink-700"
+            onClick={onClose}
+          >
+            <XIcon size={20} />
+          </TvButton>
+          {/* `relative`: the offset parent, so navigation accounts for this list's scroll.
+              pt-14: the options start below Close, so Up from the first row reaches it. */}
+          <div className="pointer-events-auto relative h-full w-full max-w-md divide-y divide-white/10 overflow-y-auto bg-ink-950/95 px-6 pt-14 shadow-2xl backdrop-blur">
             <Section title="Subtitles">
               <Options
                 prefix="PS_SUB_"
