@@ -100,6 +100,15 @@ export async function getSubtitles(subtitlesPath) {
   return res.json();
 }
 
+// Subtitles found online (OpenSubtitles) for the video a download plays, best match first:
+// [{ id, label, fileName, language, languageName, downloads, hearingImpaired, matchesVideo, file }].
+// `language` is a three-letter code ("eng", "tam"…; see SUBTITLE_LANGUAGES).
+export async function searchOnlineSubtitles(subtitlesPath, language) {
+  const res = await fetch(`${API_URL}${subtitlesPath}/search?language=${encodeURIComponent(language)}`);
+  if (!res.ok) throw new Error(`Couldn't search for subtitles (${res.status})`);
+  return (await res.json()).items;
+}
+
 export async function getSubtitleText(filePath) {
   const res = await fetch(API_URL + filePath);
   if (!res.ok) throw new Error(`Couldn't load the subtitles (${res.status})`);

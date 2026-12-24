@@ -2,6 +2,31 @@
 // given time. The player draws them itself (not with <track>), so their timing can be
 // shifted live and their size suits a TV.
 
+// Languages offered in the player's online subtitle search, with OpenSubtitles' codes
+// (ISO 639-2, its "B" forms: fre, ger, chi, dut; pob is Brazilian Portuguese).
+export const SUBTITLE_LANGUAGES = [
+  { code: "eng", name: "English" },
+  { code: "tam", name: "Tamil" },
+  { code: "hin", name: "Hindi" },
+  { code: "mal", name: "Malayalam" },
+  { code: "tel", name: "Telugu" },
+  { code: "kan", name: "Kannada" },
+  { code: "ben", name: "Bengali" },
+  { code: "spa", name: "Spanish" },
+  { code: "fre", name: "French" },
+  { code: "ger", name: "German" },
+  { code: "ita", name: "Italian" },
+  { code: "por", name: "Portuguese" },
+  { code: "pob", name: "Portuguese (Brazil)" },
+  { code: "ara", name: "Arabic" },
+  { code: "chi", name: "Chinese" },
+  { code: "jpn", name: "Japanese" },
+  { code: "kor", name: "Korean" },
+  { code: "rus", name: "Russian" },
+  { code: "tur", name: "Turkish" },
+  { code: "ind", name: "Indonesian" },
+];
+
 const TIME = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/;
 
 function seconds(stamp) {

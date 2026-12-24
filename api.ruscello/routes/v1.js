@@ -23,6 +23,12 @@
 //   GET /api/v1/movies/:id/downloads/:dl/subtitles  { items: [{ id, label, language, file }] }:
 //                                                 subtitle files in the torrent
 //   GET /api/v1/movies/:id/downloads/:dl/subtitles/:n.vtt  one of them, as WebVTT
+//   GET /api/v1/movies/:id/downloads/:dl/subtitles/search?language=eng
+//                                                 { items: [{ id, label, fileName, language,
+//                                                 languageName, downloads, hearingImpaired,
+//                                                 matchesVideo, file }] }: OpenSubtitles, best
+//                                                 match for this video first
+//   GET /api/v1/subtitles/online/:key.vtt         one of those, as WebVTT
 //   GET /api/v1/images/:key                       a provider image (cached)
 //
 // The viewer's own data (single user, no accounts; never cached):
@@ -38,6 +44,7 @@ const { describePlayers, playableIds, streamsFor } = require("../providers/playe
 const catalogs = providers.filter((p) => p.catalog);
 const { getImage, sendDownload } = require("../lib/media");
 const me = require("../lib/me");
+const { onlineSubtitle, searchSubtitles } = require("../lib/onlineSubtitles");
 const { outsideRequest } = require("../lib/requestLog");
 const torrents = require("../lib/torrentStream");
 
@@ -327,6 +334,21 @@ router.get("/movies/:id/downloads/:dl/subtitles", async (req, res) => {
       file: `/api/v1/movies/${movie.id}/downloads/${download.id}/subtitles/${s.index}.vtt`,
     })),
   });
+});
+
+// Before /subtitles/:file, which would take "search" for a file name.
+router.get("/movies/:id/downloads/:dl/subtitles/search", async (req, res) => {
+  const { movie, download, infoHash } = await findDownload(req.params.id, req.params.dl);
+  const video = await torrents.videoFileOf(infoHash, download.magnet);
+  const items = await searchSubtitles(movie, String(req.query.language || "eng"), video);
+  res.json({ items });
+});
+
+router.get("/subtitles/online/:file", async (req, res) => {
+  const match = /^([A-Za-z0-9_-]{1,2000})\.vtt$/.exec(req.params.file);
+  if (!match) throw notFound("Subtitle not found");
+  const vtt = await onlineSubtitle(match[1]);
+  res.set({ "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "public, max-age=86400" }).send(vtt);
 });
 
 router.get("/movies/:id/downloads/:dl/subtitles/:file", async (req, res) => {

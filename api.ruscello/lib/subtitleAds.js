@@ -11,6 +11,8 @@ const AD_PHRASES = [
   /\byts\.\w+/i,
   /advertise your (product|brand)/i,
   /opensubtitles/i,
+  /\bosdb\.\w+/i,
+  /watch online movies/i,
   /\bsubscene\b/i,
   /\baddic7ed\b/i,
   /\bpodnapisi\b/i,

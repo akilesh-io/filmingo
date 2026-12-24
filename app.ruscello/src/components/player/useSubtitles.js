@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { getSubtitles, getSubtitleText } from "@/api/catalog";
+import { getSubtitles, getSubtitleText, searchOnlineSubtitles } from "@/api/catalog";
 import { setSetting, useSetting } from "@/lib/settings";
 import { parseSubtitles, readSubtitleFile } from "@/lib/subtitles";
 
 const FILE_ID = "file";
+const ONLINE_ID = "online";
+const isAddedTrack = (track) => track.id === FILE_ID || track.id === ONLINE_ID;
 
 // Subtitle tracks for the player: those shipped in the torrent (listed from
-// `subtitlesPath`), plus one loaded from the device. Picks the last-used language
-// (the "subtitleLanguage" setting) when the torrent has it.
+// `subtitlesPath`), plus one loaded from the device and one found online. Picks the
+// last-used language (the "subtitleLanguage" setting) when the torrent has it.
 //
-// Returns { tracks: [{ id, label }], loading, selected, cues, error, select(id | ""), loadFile(File) }.
+// Returns { tracks: [{ id, label }], loading, selected, cues, error, preferredLanguage,
+//   select(id | ""), loadFile(File), searchOnline(language) -> Promise<results>, addOnline(result) }.
 export default function useSubtitles(subtitlesPath) {
   const preferred = useSetting("subtitleLanguage");
   const [tracks, setTracks] = useState([]);
@@ -49,7 +52,7 @@ export default function useSubtitles(subtitlesPath) {
       .then(({ items }) => {
         if (stop) return;
         const list = items.map((s) => ({ id: s.id, label: s.label, language: s.language, file: s.file }));
-        setTracks((prev) => [...list, ...prev.filter((t) => t.id === FILE_ID)]);
+        setTracks((prev) => [...list, ...prev.filter(isAddedTrack)]);
         setLoading(false);
         const pick = preferred && list.find((t) => t.language === preferred);
         if (pick) show(pick.id, () => getSubtitleText(pick.file), pick.language);
@@ -75,5 +78,25 @@ export default function useSubtitles(subtitlesPath) {
     return show(FILE_ID, () => text);
   };
 
-  return { tracks: tracks.map(({ id, label }) => ({ id, label })), loading, selected, cues, error, select, loadFile };
+  const searchOnline = (language) => searchOnlineSubtitles(subtitlesPath, language);
+
+  // A subtitle found online becomes the "online" track (replacing an earlier one) and shows.
+  const addOnline = (result) => {
+    const track = { id: ONLINE_ID, label: `${result.languageName} · online`, language: result.language, file: result.file };
+    setTracks((prev) => [...prev.filter((t) => t.id !== ONLINE_ID), track]);
+    return show(ONLINE_ID, () => getSubtitleText(result.file), result.language);
+  };
+
+  return {
+    tracks: tracks.map(({ id, label }) => ({ id, label })),
+    loading,
+    selected,
+    cues,
+    error,
+    preferredLanguage: preferred,
+    select,
+    loadFile,
+    searchOnline,
+    addOnline,
+  };
 }

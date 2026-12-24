@@ -66,4 +66,16 @@ module.exports = {
   trailers: {
     youtubeEmbed: "https://www.youtube-nocookie.com/embed/{key}",
   },
+
+  // Online subtitle search in the player (lib/onlineSubtitles.js), like VLC's and MX Player's.
+  // OpenSubtitles.org's REST API needs no account or key; "TemporaryUserAgent" is the user
+  // agent it documents for apps without a registered one. Subtitle files are fetched from
+  // downloadHost only.
+  subtitles: {
+    openSubtitles: {
+      apiUrl: "https://rest.opensubtitles.org",
+      downloadHost: "dl.opensubtitles.org",
+      userAgent: "TemporaryUserAgent",
+    },
+  },
 };

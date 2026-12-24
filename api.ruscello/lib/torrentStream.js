@@ -12,7 +12,7 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const { CACHE_DIR } = require("./media");
-const { removeSubtitleAds } = require("./subtitleAds");
+const { toVtt } = require("./vtt");
 const { readMediaInfo } = require("./mediaInfo");
 
 const DOWNLOAD_DIR = path.join(CACHE_DIR, "torrents");
@@ -183,22 +183,6 @@ async function subtitles(infoHash, magnet) {
     .sort((a, b) => (a.language === null) - (b.language === null) || a.label.localeCompare(b.label));
 }
 
-// SRT (or VTT) bytes -> WebVTT text. Decodes UTF-8, falling back to Windows-1252.
-function toVtt(bytes) {
-  let text;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder("windows-1252").decode(bytes);
-  }
-  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  if (!text.startsWith("WEBVTT")) {
-    // SRT timestamps use a comma before the milliseconds.
-    text = "WEBVTT\n\n" + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-  }
-  return removeSubtitleAds(text);
-}
-
 async function serveSubtitle(res, { infoHash, magnet, index }) {
   const { entry } = await open(infoHash, magnet);
   const file = subtitleFiles(entry.torrent)[index];
@@ -226,10 +210,25 @@ function mediaInfo(infoHash, magnet) {
 async function readVideoStart(infoHash, magnet) {
   const { entry, file } = await open(infoHash, magnet);
   entry.lastUsed = Date.now();
-  const end = Math.min(file.length, MEDIA_INFO_BYTES) - 1;
+  return readBytes(file, 0, Math.min(file.length, MEDIA_INFO_BYTES) - 1);
+}
+
+async function readBytes(file, start, end) {
   const chunks = [];
-  for await (const chunk of file.createReadStream({ start: 0, end })) chunks.push(chunk);
+  for await (const chunk of file.createReadStream({ start, end })) chunks.push(chunk);
   return Buffer.concat(chunks);
+}
+
+// The video file's name and size, and a way to read part of it (downloading that part
+// first, ahead of the rest). Online subtitle search matches subtitles to the file with these.
+async function videoFileOf(infoHash, magnet) {
+  const { entry, file } = await open(infoHash, magnet);
+  entry.lastUsed = Date.now();
+  return {
+    name: path.basename(file.name),
+    size: file.length,
+    read: (start, end) => readBytes(file, start, end),
+  };
 }
 
 // Progress for the player's buffering screen. null if the torrent isn't active.
@@ -263,4 +262,4 @@ async function close() {
   fs.rmSync(DOWNLOAD_DIR, { recursive: true, force: true });
 }
 
-module.exports = { serve, status, subtitles, serveSubtitle, mediaInfo, close };
+module.exports = { serve, status, subtitles, serveSubtitle, mediaInfo, videoFileOf, close };
