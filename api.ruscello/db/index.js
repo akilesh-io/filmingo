@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { migrate } = require("./migrate");
+const { instrumentDatabase } = require("../lib/requestLog");
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, "..", "data", "filmingo.db");
 
@@ -24,6 +25,9 @@ db.exec(`
 `);
 
 migrate(db, path.join(__dirname, "migrations"));
+
+// Queries run while handling a request show in its log (lib/requestLog.js).
+instrumentDatabase(db);
 
 // Run `fn` inside a transaction: commit if it returns, roll back if it throws.
 function transaction(fn) {

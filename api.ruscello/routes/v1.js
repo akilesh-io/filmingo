@@ -38,6 +38,7 @@ const { describePlayers, playableIds, streamsFor } = require("../providers/playe
 const catalogs = providers.filter((p) => p.catalog);
 const { getImage, sendDownload } = require("../lib/media");
 const me = require("../lib/me");
+const { outsideRequest } = require("../lib/requestLog");
 const torrents = require("../lib/torrentStream");
 
 const router = express.Router();
@@ -131,7 +132,8 @@ function prefetchDetails(movies) {
   }
   while (prefetching < PREFETCH_AT_ONCE && prefetchQueue.length > 0) {
     prefetching++;
-    movieDetails(prefetchQueue.shift())
+    // Outside the request that queued it: its work isn't part of that request's log.
+    outsideRequest(() => movieDetails(prefetchQueue.shift()))
       .catch(() => {}) // only a head start: a hover asks again if this failed
       .finally(() => {
         prefetching--;

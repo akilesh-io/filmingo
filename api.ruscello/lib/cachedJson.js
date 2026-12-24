@@ -1,5 +1,6 @@
 // GET JSON from a third-party API, cached in SQLite (`api_cache`).
 const { db } = require("../db");
+const { logCache, logUpstream } = require("./requestLog");
 
 const TIMEOUT_MS = 10_000;
 const PRUNE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,11 +28,17 @@ const RETRY_DELAY_MS = 300;
 
 async function fetchWithRetry(url, options) {
   for (let attempt = 1; ; attempt++) {
+    const started = performance.now();
     try {
-      return await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await fetch(url, { ...options, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      logUpstream("GET", url, `${res.status} ${res.statusText}`, performance.now() - started);
+      return res;
     } catch (err) {
       const timedOut = err.name === "TimeoutError";
-      if (timedOut || attempt === CONNECT_ATTEMPTS) throw err;
+      const lastTry = timedOut || attempt === CONNECT_ATTEMPTS;
+      const reason = timedOut ? "timed out" : `failed: ${err.cause?.code || err.message}`;
+      logUpstream("GET", url, lastTry ? reason : `${reason}, trying again`, performance.now() - started);
+      if (lastTry) throw err;
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     }
   }
@@ -63,8 +70,15 @@ async function fetchJson(url, validate, headers) {
  */
 async function cachedJson(key, url, ttlMs, validate, headers) {
   const cached = selectCached.get(key);
-  if (cached && Date.now() - cached.fetched_at < ttlMs) return JSON.parse(cached.body);
-  if (inFlight.has(key)) return inFlight.get(key);
+  if (cached && Date.now() - cached.fetched_at < ttlMs) {
+    logCache("hit", key, `(${age(cached.fetched_at)} old)`);
+    return JSON.parse(cached.body);
+  }
+  if (inFlight.has(key)) {
+    logCache("shared", key, "(the same request is already on its way)");
+    return inFlight.get(key);
+  }
+  logCache("miss", key, cached ? `(stale, ${age(cached.fetched_at)} old)` : "");
 
   const pending = fetchJson(url, validate, headers)
     .then((data) => {
@@ -74,12 +88,21 @@ async function cachedJson(key, url, ttlMs, validate, headers) {
     .catch((err) => {
       if (!cached) throw err;
       console.warn(`[cache] ${err.message}; serving stale ${key}`);
+      logCache("stale", key, `(served: ${err.message})`);
       return JSON.parse(cached.body);
     })
     .finally(() => inFlight.delete(key));
 
   inFlight.set(key, pending);
   return pending;
+}
+
+// "12m", "3h", "2d": how long ago `time` was.
+function age(time) {
+  const minutes = Math.round((Date.now() - time) / 60_000);
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)}h`;
+  return `${Math.round(minutes / 60 / 24)}d`;
 }
 
 function pruneJsonCache() {

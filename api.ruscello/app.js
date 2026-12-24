@@ -1,16 +1,16 @@
 const express = require("express");
 const cors = require("cors");
-const logger = require("morgan");
 const { db } = require("./db");
 const apiV1 = require("./routes/v1");
 const { pruneJsonCache } = require("./lib/cachedJson");
 const { pruneImageCache } = require("./lib/media");
+const { noteError, requestLog } = require("./lib/requestLog");
 const { corsOptions, securityHeaders } = require("./lib/security");
 
 const app = express();
 app.disable("x-powered-by");
 
-app.use(logger("dev"));
+app.use(requestLog);
 app.use(securityHeaders);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "16kb" }));
@@ -42,7 +42,9 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err); // e.g. a proxied download failed mid-stream
   const status = err.status || 500;
-  if (status >= 500) console.error(`[api] ${req.method} ${req.originalUrl}: ${err.message}`);
+  // Shown in the request's log block (with the stack for server errors).
+  const logged = noteError(err);
+  if (!logged && status >= 500) console.error(`[api] ${req.method} ${req.originalUrl}: ${err.message}`);
   // Errors we raise on purpose carry a status and a message meant for the client; anything
   // unexpected may describe server internals, so the client gets a generic message.
   const message = err.status ? err.message : "Something went wrong";
