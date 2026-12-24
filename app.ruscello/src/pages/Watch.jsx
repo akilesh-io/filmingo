@@ -7,7 +7,7 @@ import EmbedPlayer from "@/components/EmbedPlayer";
 import Player from "@/components/player/Player";
 import UpNextCard from "@/components/player/UpNextCard";
 import { canPlay, pickDownload, streamProgressId } from "@/lib/playback";
-import { useUpNext } from "@/lib/upNext";
+import { useUpNext, useUpNextTiming } from "@/lib/upNext";
 import { setFocus } from "@/tv/navigation";
 import TvButton from "@/tv/TvButton";
 import useBackKey from "@/tv/useBackKey";
@@ -88,11 +88,21 @@ function PageBackButton({ onBack }) {
 // has it never reach the page, so the page takes it back when the player reports a pause or
 // the end (or on a click outside it).
 function WatchOnline({ id, streamId, onBack }) {
-  const navigate = useNavigate();
   const movie = use(getMovie(id));
-  const [ended, setEnded] = useState(false);
-  const upNext = useUpNext(id, streamId);
   const { progress } = use(getMyState(id));
+  const startAt = progress?.downloadId === streamProgressId(streamId) ? progress.position : 0;
+  // Saving progress drops the cached state read above, so this component must not render
+  // again while playing (it would load it again, showing "Loading…" in place of the player):
+  // everything that changes during playback lives in OnlinePlayback.
+  return <OnlinePlayback movie={movie} streamId={streamId} startAt={startAt} onBack={onBack} />;
+}
+
+function OnlinePlayback({ movie, streamId, startAt, onBack }) {
+  const navigate = useNavigate();
+  const [playing, setPlaying] = useState(false);
+  const upNext = useUpNext(movie.id, streamId);
+  const upNextTiming = useUpNextTiming();
+  const showingUpNext = Boolean(upNext) && upNextTiming.showing;
   const playerRef = useRef(null);
   const [playerHasRemote, setPlayerHasRemote] = useState(false);
   const stream = movie.streams?.find((s) => s.id === streamId);
@@ -101,11 +111,16 @@ function WatchOnline({ id, streamId, onBack }) {
     setFocus("WATCH_BACK");
   }, []);
 
+  // Keys pressed while the player has the remote never reach the page: take it back, so the
+  // remote reaches the card.
+  useEffect(() => {
+    if (showingUpNext) playerRef.current?.release();
+  }, [showingUpNext]);
+
   const save = (position, duration) =>
     saveProgress(movie.id, { position, duration, downloadId: streamProgressId(stream.id) }).catch(() => {
       // Losing one progress update is harmless; the next one retries.
     });
-  const startAt = progress?.downloadId === streamProgressId(streamId) ? progress.position : 0;
 
   return (
     <>
@@ -116,7 +131,10 @@ function WatchOnline({ id, streamId, onBack }) {
           title={movie.title}
           startAt={startAt}
           onProgress={save}
-          onEnded={() => setEnded(true)}
+          onPlayerEvent={({ event, position, duration }) => {
+            setPlaying(event === "play" || event === "timeupdate");
+            upNextTiming.update(position, duration, event === "ended");
+          }}
           onRemoteChange={setPlayerHasRemote}
           playerRef={playerRef}
         />
@@ -128,14 +146,15 @@ function WatchOnline({ id, streamId, onBack }) {
         onGiveRemote={stream ? () => playerRef.current?.focus() : null}
         playerHasRemote={playerHasRemote}
       />
-      {ended && upNext && (
+      {showingUpNext && (
         <UpNextCard
+          key={upNextTiming.phase}
           movie={upNext.movie}
           onPlay={() => navigate(upNext.path, { replace: true })}
-          onCancel={() => {
-            setEnded(false);
-            setFocus("WATCH_BACK");
-          }}
+          onCancel={upNextTiming.dismiss}
+          cancelLabel={upNextTiming.phase === "credits" ? "Watch credits" : "Cancel"}
+          paused={upNextTiming.phase === "credits" && !playing}
+          returnFocus="WATCH_BACK"
         />
       )}
     </>
@@ -178,8 +197,6 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
   const navigate = useNavigate();
   const movie = use(getMovie(id));
   const { progress } = use(getMyState(id));
-  // The next movie, offered when this one ends. Replace, not push: Back still leaves the player.
-  const upNext = useUpNext(id);
   const requested = movie.downloads.find((d) => d.id === downloadId && d.stream && !skip.includes(d.id));
   const download = requested ?? pickDownload(movie.downloads, skip);
   if (!download) {
@@ -217,8 +234,9 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
   const notice = switchedFrom ? `Playing ${download.quality}: this device can't play the ${switchedFrom} version.` : null;
 
   return (
-    <Player
+    <PlayerWithUpNext
       key={download.id}
+      movieId={movie.id}
       src={mediaUrl(download.stream)}
       statusPath={download.stream.replace(/\/stream$/, "/status")}
       subtitlesPath={download.stream.replace(/\/stream$/, "/subtitles")}
@@ -231,7 +249,17 @@ function WatchMovie({ id, downloadId, at, skip, switchedFrom, onBack }) {
       versions={versions}
       onUnplayable={playNextVersion}
       notice={notice}
-      upNext={upNext && { movie: upNext.movie, onPlay: () => navigate(upNext.path, { replace: true }) }}
     />
   );
+}
+
+// The player, with the movie to offer next (during the credits and at the end). The lookup
+// lives here, not in WatchMovie: WatchMovie must not render again while playing, since saving
+// progress drops the cached state it reads (it would load it again, unmounting the player).
+function PlayerWithUpNext({ movieId, ...playerProps }) {
+  const navigate = useNavigate();
+  const upNext = useUpNext(movieId);
+  // Replace, not push: Back still leaves the player.
+  const offer = upNext && { movie: upNext.movie, onPlay: () => navigate(upNext.path, { replace: true }) };
+  return <Player {...playerProps} upNext={offer} />;
 }

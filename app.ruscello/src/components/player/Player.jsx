@@ -16,6 +16,7 @@ import {
 } from "@primer/octicons-react";
 import { getStreamInfo, getStreamStatus } from "@/api/catalog";
 import { formatTime, hdrSupport } from "@/lib/playback";
+import { useUpNextTiming } from "@/lib/upNext";
 import { setSetting, useSetting } from "@/lib/settings";
 import { cuesAt } from "@/lib/subtitles";
 import { FocusContext, pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
@@ -65,7 +66,8 @@ const languageName = (code) => {
 // - `onUnplayable(position)`: called when this device can't play the format (e.g. HEVC in
 //   MKV on a desktop browser); returns true if it switched to another version, else the
 //   error shows. `notice`: a message to show for a while (e.g. why the version changed).
-// - `upNext`: { movie, onPlay } or null, the movie to offer when this one ends (UpNextCard).
+// - `upNext`: { movie, onPlay } or null, the movie to offer during the credits and at the
+//   end (UpNextCard, timed by useUpNextTiming).
 //
 // Remote: Enter/OK presses the focused control; Space and media keys control playback; the
 // timeline takes left/right to seek. With the controls hidden, left/right skip and any other
@@ -95,8 +97,8 @@ export default function Player({
   // move and click, which must not count as the mouse.
   const lastPointerType = useRef("mouse");
   const [playing, setPlaying] = useState(false);
-  const [ended, setEnded] = useState(false);
-  const [upNextCancelled, setUpNextCancelled] = useState(false);
+  const upNextTiming = useUpNextTiming();
+  const showingUpNext = Boolean(upNext) && upNextTiming.showing;
   const [time, setTime] = useState({ current: startAt, duration: 0, buffered: 0 });
   const [started, setStarted] = useState(false); // first frame ready
   const [buffering, setBuffering] = useState(false);
@@ -121,7 +123,8 @@ export default function Player({
     preferredChildFocusKey: PLAY_FOCUS_KEY,
   });
 
-  const showingControls = controlsVisible || Boolean(error) || panelOpen;
+  // The Up next card keeps the controls up, so navigation runs and the remote reaches it.
+  const showingControls = controlsVisible || Boolean(error) || panelOpen || showingUpNext;
   const video = () => videoRef.current;
 
   const report = () => {
@@ -355,6 +358,7 @@ export default function Player({
       if (v.buffered.start(i) <= v.currentTime + 1 && v.buffered.end(i) >= v.currentTime) buffered = v.buffered.end(i);
     }
     setTime({ current: v.currentTime, duration: v.duration || 0, buffered });
+    upNextTiming.update(v.currentTime, v.duration || 0, v.ended);
   };
 
   const controlButton = "round-focus flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/15 md:h-12 md:w-12";
@@ -385,19 +389,15 @@ export default function Player({
         crossOrigin="anonymous"
         playsInline
         style={brightness === 1 ? undefined : { filter: `brightness(${brightness})` }}
-        onPlay={() => {
-          setPlaying(true);
-          setEnded(false);
-          setUpNextCancelled(false);
-        }}
+        onPlay={() => setPlaying(true)}
         onPause={() => {
           setPlaying(false);
           showControls();
           report();
         }}
-        onEnded={() => {
+        onEnded={(e) => {
           setPlaying(false);
-          setEnded(true);
+          updateTime(e.currentTarget);
           showControls();
           report();
         }}
@@ -492,14 +492,15 @@ export default function Player({
         </div>
       </div>
 
-      {ended && upNext && !upNextCancelled && (
+      {showingUpNext && (
         <UpNextCard
+          key={upNextTiming.phase}
           movie={upNext.movie}
           onPlay={upNext.onPlay}
-          onCancel={() => {
-            setUpNextCancelled(true);
-            setFocus(PLAY_FOCUS_KEY);
-          }}
+          onCancel={upNextTiming.dismiss}
+          cancelLabel={upNextTiming.phase === "credits" ? "Watch credits" : "Cancel"}
+          paused={upNextTiming.phase === "credits" && !playing}
+          returnFocus={PLAY_FOCUS_KEY}
         />
       )}
       {panelOpen && (

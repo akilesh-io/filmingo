@@ -11,11 +11,12 @@ const MIN_START_SECONDS = 5; // don't bother resuming from the first few seconds
 // - `startAt`: seconds to resume from, passed in the stream's `startParam` when it has one.
 // - `onProgress(position, duration)`: called every SAVE_EVERY_MS while playing, on pause, on
 //   end and on unmount, when the player reports playback (`stream.events`).
-// - `onEnded()`: called when the player reports the end of the movie.
+// - `onPlayerEvent({ event, position, duration })`: every playback report from the player
+//   (play, pause, timeupdate, ended).
 // - `onRemoteChange(hasRemote)`: whether the player has the keyboard/remote. It gets it with
 //   DOM focus (a click, or `playerRef.current.focus()`); keys pressed then never reach the
 //   page, so when the player reports a pause or the end, the page takes the remote back.
-export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, onEnded, onRemoteChange, playerRef }) {
+export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, onPlayerEvent, onRemoteChange, playerRef }) {
   const frameRef = useRef(null);
   const latest = useRef(null); // last { position, duration } reported
   const lastSaved = useRef(0);
@@ -33,7 +34,7 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
     }
   });
 
-  const ended = useEffectEvent(() => onEnded?.());
+  const reportEvent = useEffectEvent((ev) => onPlayerEvent?.(ev));
 
   // Read the player's playback messages (only from our iframe).
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
       latest.current = { position: ev.position, duration: ev.duration };
       if (ev.event === "pause" || ev.event === "ended" || Date.now() - lastSaved.current >= SAVE_EVERY_MS) save();
       if ((ev.event === "pause" || ev.event === "ended") && document.activeElement === frameRef.current) frameRef.current.blur();
-      if (ev.event === "ended") ended();
+      reportEvent(ev);
     };
     window.addEventListener("message", onMessage);
     return () => {
@@ -56,7 +57,13 @@ export default function EmbedPlayer({ stream, title, startAt = 0, onProgress, on
 
   // Let the parent hand the remote to the player.
   useEffect(() => {
-    if (playerRef) playerRef.current = { focus: () => frameRef.current?.focus() };
+    if (playerRef) {
+      playerRef.current = {
+        focus: () => frameRef.current?.focus(),
+        // Take the remote back from the player (keys go to the page again).
+        release: () => frameRef.current?.blur(),
+      };
+    }
   }, [playerRef]);
 
   // Who has the remote: the page loses focus to the iframe (blur) and gets it back (focus).
