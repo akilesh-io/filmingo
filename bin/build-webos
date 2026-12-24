@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Builds the LG webOS TV app into build/. It opens the Filmingo site at FILMINGO_URL (see
+# bin/common.sh).
+#
+# Install it on a TV in Developer Mode with LG's tools (in platforms/webos):
+#   npx ares-setup-device            (once: add the TV)
+#   npx ares-install --device <tv> build/filmingo-webos-*.ipk
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+
+WEBOS_DIR="$ROOT/platforms/webos"
+STAGE_DIR="$BUILD_DIR/webos-app"
+
+[[ -d "$WEBOS_DIR/node_modules" ]] || (cd "$WEBOS_DIR" && pnpm install --frozen-lockfile)
+
+version="$(app_version)"
+echo "Building Filmingo $version for LG webOS, opening $FILMINGO_URL"
+
+# A copy of the app with this build's site address and version.
+rm -rf "$STAGE_DIR"
+mkdir -p "$STAGE_DIR"
+cp -r "$WEBOS_DIR/app/." "$STAGE_DIR/"
+FILMINGO_URL="$FILMINGO_URL" VERSION="$version" STAGE_DIR="$STAGE_DIR" node -e '
+  const fs = require("node:fs");
+  const { FILMINGO_URL, VERSION, STAGE_DIR } = process.env;
+  const page = `${STAGE_DIR}/index.html`;
+  fs.writeFileSync(page, fs.readFileSync(page, "utf8").replaceAll("__FILMINGO_URL__", FILMINGO_URL));
+  const info = JSON.parse(fs.readFileSync(`${STAGE_DIR}/appinfo.json`, "utf8"));
+  info.version = VERSION;
+  fs.writeFileSync(`${STAGE_DIR}/appinfo.json`, JSON.stringify(info, null, 2));
+'
+
+cd "$WEBOS_DIR"
+npx --no-install ares-package "$STAGE_DIR" --outdir "$BUILD_DIR" > /dev/null
+app_id="$(node -p 'require(process.argv[1]).id' "$STAGE_DIR/appinfo.json")"
+mv "$BUILD_DIR/${app_id}_${version}_all.ipk" "$BUILD_DIR/filmingo-webos-$version.ipk"
+rm -rf "$STAGE_DIR"
+echo "Built $BUILD_DIR/filmingo-webos-$version.ipk"

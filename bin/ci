@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Local CI, in the style of Rails 8.1's bin/ci: every check and build this repo has, run on
+# this machine, each step printed with its command, result and time. All steps run; the
+# summary lists the ones that failed, and the exit code is non-zero if any did.
+#
+#   bin/ci                    everything
+#   bin/ci api app            only these groups (api, app, android, webos)
+#   bin/ci --fail-fast        stop at the first failing step
+#
+# The Android and webOS apps open FILMINGO_URL (default: the dev.sh site on this machine's
+# network address; see bin/common.sh). Builds land in build/.
+set -uo pipefail
+source "$(dirname "$0")/common.sh"
+cd "$ROOT"
+
+ALL_GROUPS=(api app android webos)
+CI_API_PORT="${CI_API_PORT:-5099}"
+
+# --- Output -------------------------------------------------------------------------------
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  BOLD=$'\033[1m' DIM=$'\033[2m' GREEN=$'\033[32m' RED=$'\033[31m' RESET=$'\033[0m'
+else
+  BOLD="" DIM="" GREEN="" RED="" RESET=""
+fi
+
+now_ms() { date +%s%3N; }
+
+# "1.42s" or "1m 3.20s", from a number of milliseconds.
+format_duration() {
+  local ms=$1
+  local minutes=$((ms / 60000))
+  local seconds
+  seconds="$(printf '%d.%02d' $(((ms % 60000) / 1000)) $(((ms % 1000) / 10)))"
+  if ((minutes > 0)); then echo "${minutes}m ${seconds}s"; else echo "${seconds}s"; fi
+}
+
+# --- Steps ----------------------------------------------------------------------------------
+
+FAIL_FAST=false
+FAILED_STEPS=()
+
+# step "Title" command args...: runs the command, and says whether it passed and how long it took.
+step() {
+  local title=$1
+  shift
+  echo
+  echo "${BOLD}${title}${RESET}"
+  echo "${DIM}$*${RESET}"
+  local started
+  started="$(now_ms)"
+  if "$@"; then
+    echo "${GREEN}✅ ${title} passed in $(format_duration $(($(now_ms) - started)))${RESET}"
+  else
+    echo "${RED}❌ ${title} failed in $(format_duration $(($(now_ms) - started)))${RESET}"
+    FAILED_STEPS+=("$title")
+    if [[ $FAIL_FAST == true ]]; then finish; fi
+  fi
+}
+
+# Every JS file of the API parses.
+check_api_syntax() {
+  local file failed=0
+  while IFS= read -r file; do
+    node --check "$file" || failed=1
+  done < <(find api.ruscello -name "*.js" -not -path "*/node_modules/*" -not -path "*/data/*"; echo api.ruscello/bin/www)
+  return $failed
+}
+
+# Starts the API with a throwaway database and checks that it answers: the health check,
+# the API info, and a JSON 404 for an unknown path.
+api_smoke_test() {
+  local cache_dir log pid ok=0
+  cache_dir="$(mktemp -d)"
+  log="$cache_dir/api.log"
+  PORT=$CI_API_PORT DB_PATH=":memory:" YTS_SEARCH_INDEX=off CACHE_DIR="$cache_dir" NO_COLOR=1 \
+    node api.ruscello/bin/www > "$log" 2>&1 &
+  pid=$!
+
+  local base="http://127.0.0.1:$CI_API_PORT"
+  for _ in $(seq 1 30); do
+    curl -sf "$base/" > /dev/null && break
+    sleep 0.5
+  done
+
+  expect_answer "$base/" 200 '"status":"ok"' || ok=1
+  expect_answer "$base/api/v1" 200 '"providers"' || ok=1
+  expect_answer "$base/no-such-page" 404 '"error"' || ok=1
+
+  kill "$pid" 2> /dev/null
+  wait "$pid" 2> /dev/null
+  if ((ok != 0)); then
+    echo "API log:"
+    cat "$log"
+  fi
+  [[ $cache_dir == /tmp/* ]] && rm -rf "$cache_dir"
+  return $ok
+}
+
+# expect_answer URL STATUS TEXT: the URL answers with that status and a body containing TEXT.
+expect_answer() {
+  local url=$1 status=$2 text=$3 body code
+  body="$(curl -s -w '\n%{http_code}' "$url")"
+  code="${body##*$'\n'}"
+  body="${body%$'\n'*}"
+  if [[ $code == "$status" && $body == *"$text"* ]]; then
+    echo "  GET $url → $code"
+  else
+    echo "  GET $url → $code, expected $status with $text"
+    return 1
+  fi
+}
+
+run_group() {
+  case $1 in
+    api)
+      step "API: install" pnpm --dir api.ruscello install --frozen-lockfile --reporter=silent
+      step "API: syntax" check_api_syntax
+      step "API: security audit" pnpm --dir api.ruscello audit --prod
+      step "API: smoke test" api_smoke_test
+      ;;
+    app)
+      step "App: install" pnpm --dir app.ruscello install --frozen-lockfile --reporter=silent
+      step "App: lint" pnpm --dir app.ruscello lint
+      step "App: security audit" pnpm --dir app.ruscello audit --prod
+      step "App: build" pnpm --dir app.ruscello build --logLevel warn
+      ;;
+    android)
+      step "Android: build (phones and Android TV)" bin/build-android
+      ;;
+    webos)
+      step "webOS: install LG's tools" pnpm --dir platforms/webos install --frozen-lockfile --reporter=silent
+      step "webOS: build (LG TVs)" bin/build-webos
+      ;;
+  esac
+}
+
+finish() {
+  local total
+  total="$(format_duration $(($(now_ms) - CI_STARTED)))"
+  echo
+  if ((${#FAILED_STEPS[@]} == 0)); then
+    echo "${GREEN}${BOLD}✅ Continuous Integration passed in ${total}${RESET}"
+    exit 0
+  fi
+  echo "${RED}${BOLD}❌ Continuous Integration failed in ${total}${RESET}"
+  for title in "${FAILED_STEPS[@]}"; do echo "${RED}   - ${title}${RESET}"; done
+  exit 1
+}
+
+# --- Main -----------------------------------------------------------------------------------
+
+groups=()
+for arg in "$@"; do
+  case $arg in
+    --fail-fast) FAIL_FAST=true ;;
+    -h | --help)
+      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *) groups+=("$arg") ;;
+  esac
+done
+((${#groups[@]} == 0)) && groups=("${ALL_GROUPS[@]}")
+for group in "${groups[@]}"; do
+  if [[ " ${ALL_GROUPS[*]} " != *" $group "* ]]; then
+    echo "Unknown group: $group (groups: ${ALL_GROUPS[*]})" >&2
+    exit 2
+  fi
+done
+
+CI_STARTED="$(now_ms)"
+echo "${BOLD}Continuous Integration${RESET}"
+echo "Checks, security audits and builds: ${groups[*]}"
+echo "${DIM}Apps open ${FILMINGO_URL}${RESET}"
+
+for group in "${groups[@]}"; do run_group "$group"; done
+finish

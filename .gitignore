@@ -4,9 +4,13 @@ node_modules/
 
 # Frontend build output
 
-# Build output
+# Build output (build/ at the root holds the Android and webOS apps from bin/)
 **/build/
 **/dist/
+
+# Android (platforms/android): Gradle's caches and this machine's SDK path
+**/.gradle/
+**/local.properties
 
 # Testing
 **/coverage/

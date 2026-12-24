@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Builds the Android app (phones, tablets and Android TV, one APK) into build/.
+# It opens the Filmingo site at FILMINGO_URL (see bin/common.sh).
+#
+# Needs Java 17+ and the Android SDK (ANDROID_HOME, default ~/Android/Sdk). The APK is signed
+# with this machine's debug key: install it with `adb install -r build/filmingo-android-*.apk`,
+# or copy it to the device.
+set -euo pipefail
+source "$(dirname "$0")/common.sh"
+
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+if [[ ! -d "$ANDROID_HOME" ]]; then
+  echo "No Android SDK at $ANDROID_HOME. Install it (Android Studio, or the command-line tools) or set ANDROID_HOME." >&2
+  exit 1
+fi
+
+version="$(app_version)"
+output="$BUILD_DIR/filmingo-android-$version.apk"
+echo "Building Filmingo $version for Android, opening $FILMINGO_URL"
+
+cd "$ROOT/platforms/android"
+./gradlew assembleDebug --quiet --console=plain \
+  -PfilmingoUrl="$FILMINGO_URL" -PappVersion="$version" -PappVersionCode="$(build_number)"
+
+mkdir -p "$BUILD_DIR"
+cp app/build/outputs/apk/debug/app-debug.apk "$output"
+echo "Built $output"
