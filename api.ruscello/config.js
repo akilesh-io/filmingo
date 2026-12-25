@@ -44,7 +44,8 @@ module.exports = {
   //   params      added to every URL
   //   startParam  the query parameter for the start position in seconds, if any
   //   events      how the player reports playback to the page (postMessage format), so
-  //               progress can be saved: "vidy", or null when it doesn't
+  //               progress can be saved: "vidy", "vidlink" (vidlink and vidzee), or null when
+  //               it doesn't (a new format needs a reader in the app's lib/playback.js)
   //   sandbox     whether the iframe runs sandboxed (no pop-ups, and it can't redirect the
   //               app). "auto" (the default): sandboxed unless the player's code refuses
   //               it, which the API checks at start and every 6 hours
@@ -79,6 +80,30 @@ module.exports = {
       // Never sandboxed: its inner frame (vidsrc.sh) shows "This content can't be embedded
       // in a sandboxed frame". "auto" can't see that (the check reads only the outer page),
       // so it would sandbox it and break playback. Its pop-up ads aren't blocked, as with vidy.
+      sandbox: false,
+    },
+    {
+      id: "vidzee",
+      name: "Vidzee",
+      enabled: true,
+      // TMDB ids. Played Inception and Game of Thrones S1 E1 in headless Chromium, sandboxed too.
+      movieUrl: "https://player.vidzee.wtf/embed/movie/{tmdbId}",
+      tvUrl: "https://player.vidzee.wtf/embed/tv/{tmdbId}/{season}/{episode}",
+      // It ignored startAt and progress, so it can't start where you left off; its events
+      // still save the place.
+      startParam: null,
+      events: "vidlink",
+      sandbox: "auto",
+    },
+    {
+      id: "vidlink",
+      name: "VidLink",
+      enabled: true,
+      // TMDB ids. Movies only: series episodes didn't start in headless Chromium.
+      movieUrl: "https://vidlink.pro/movie/{tmdbId}",
+      startParam: "startAt",
+      events: "vidlink",
+      // It doesn't play in a sandbox (no playback events at all), and "auto" can't see that.
       sandbox: false,
     },
   ],

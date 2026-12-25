@@ -232,6 +232,14 @@ const READERS = {
     if (!["play", "pause", "timeupdate", "ended"].includes(event)) return null;
     return { event, position: Number(timestamp) || 0, duration: Number(duration) || 0 };
   },
+  // vidlink.pro and vidzee: objects; { type: "PLAYER_EVENT", data: { event, currentTime, duration } }.
+  vidlink(data) {
+    const msg = parse(data);
+    if (msg?.type !== "PLAYER_EVENT" || !msg.data) return null;
+    const { event, currentTime, duration } = msg.data;
+    if (!["play", "pause", "timeupdate", "ended"].includes(event)) return null;
+    return { event, position: Number(currentTime) || 0, duration: Number(duration) || 0 };
+  },
 };
 
 export function readPlayerEvent(format, data) {
