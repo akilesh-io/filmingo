@@ -106,6 +106,20 @@ module.exports = {
       // It doesn't play in a sandbox (no playback events at all), and "auto" can't see that.
       sandbox: false,
     },
+    {
+      id: "vidrock",
+      name: "VidRock",
+      enabled: true,
+      // TMDB ids. Streamed movies and series episodes in headless Chromium.
+      movieUrl: "https://vidrock.net/movie/{tmdbId}",
+      tvUrl: "https://vidrock.net/tv/{tmdbId}/{season}/{episode}",
+      // No documented start position and no playback messages: like VidSrc, it can't resume,
+      // save the place or offer Up next.
+      startParam: null,
+      events: null,
+      // It streams nothing in a sandbox, and "auto" can't see that.
+      sandbox: false,
+    },
   ],
 
   // Trailer previews on movie cards (an iframe, like the players).
