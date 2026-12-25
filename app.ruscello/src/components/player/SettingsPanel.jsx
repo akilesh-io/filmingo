@@ -9,7 +9,7 @@ import {
   DownloadIcon,
 } from "@primer/octicons-react";
 import { SUBTITLE_LANGUAGES } from "@/components/player/hooks";
-import { TvButton } from "@/components/ui";
+import { Skeleton, TvButton } from "@/components/ui";
 import { FocusContext, setFocus, getRemoteAction, useTvFocusable } from "@/lib/tv";
 
 const SUBTITLE_SIZES = [
@@ -129,7 +129,12 @@ export default function SettingsPanel({ subtitles, audio, versions, onClose }) {
                       e.target.value = "";
                     }}
                   />
-                  {subtitles.loading && <p className="w-full text-sm text-muted">Loading the subtitle list…</p>}
+                  {subtitles.loading && (
+                    <div className="flex w-full gap-2">
+                      <Skeleton className="h-9 w-24 rounded-full" />
+                      <Skeleton className="h-9 w-20 rounded-full" />
+                    </div>
+                  )}
                 </Section>
 
                 <Section title="Subtitle timing" hint="Later if the words come before the speech.">
@@ -312,7 +317,7 @@ function OnlineSubtitleSearch({ initialLanguage, onSearch, onPick, onBack }) {
       <section className="py-5" aria-live="polite" aria-busy={searching}>
         <h4 className="text-xs font-semibold uppercase tracking-widest text-muted">Results</h4>
         <div className="mt-3 flex flex-col gap-2 pb-6">
-          {searching && <p className="text-sm text-muted">Searching OpenSubtitles…</p>}
+          {searching && [1, 2, 3, 4].map((n) => <Skeleton key={n} className="h-16 w-full rounded-lg" />)}
           {!searching && answer.error && <p className="text-sm text-danger-soft">{answer.error}</p>}
           {!searching && !answer.error && answer.results.length === 0 && (
             <p className="text-sm text-muted">No {languageName} subtitles found for this movie.</p>

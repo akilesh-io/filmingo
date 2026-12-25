@@ -13,7 +13,7 @@ import {
   TriangleFillIcon,
   TriangleIcon,
 } from "@primer/octicons-react";
-import { TvTextInput, Rating } from "@/components/ui";
+import { TvTextInput, Rating, Skeleton } from "@/components/ui";
 import { mediaUrl } from "@/lib/api";
 import { useSearchSuggestions, useOpenMovie } from "@/lib/hooks";
 import { FocusContext, useTvFocusable } from "@/lib/tv";
@@ -212,7 +212,16 @@ function SearchSuggestions({ id, query, status, movies, highlighted, onPick, onS
       aria-label="Suggested movies"
       className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded border border-white/10 bg-ink-900/95 py-1 shadow-2xl shadow-black/60 backdrop-blur"
     >
-      {status === "loading" && <p className="px-4 py-3 text-sm text-muted">Searching…</p>}
+      {status === "loading" &&
+        [1, 2, 3].map((n) => (
+          <div key={n} className="flex items-center gap-3 px-3 py-1.5">
+            <Skeleton className="h-12 w-8 shrink-0 rounded-sm" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+        ))}
       {status === "failed" && <p className="px-4 py-3 text-sm text-danger-soft">Couldn't search right now.</p>}
       {status === "done" && movies.length === 0 && <p className="px-4 py-3 text-sm text-muted">No movies found.</p>}
 

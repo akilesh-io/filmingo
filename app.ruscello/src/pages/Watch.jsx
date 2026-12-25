@@ -2,7 +2,7 @@ import { Suspense, lazy, use, useEffect, useRef, useState, useEffectEvent } from
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeftIcon } from "@primer/octicons-react";
 import UpNextCard from "@/components/player/UpNextCard";
-import { ErrorBoundary, TvButton } from "@/components/ui";
+import { ErrorBoundary, Skeleton, TvButton } from "@/components/ui";
 import { getMovie, getMyState, getSeason, mediaUrl, saveProgress } from "@/lib/api";
 import {
   canPlay,
@@ -43,7 +43,7 @@ export default function Watch() {
     return (
       <div className="fixed inset-0 bg-black text-white">
         <ErrorBoundary label="Couldn't load this movie" resetKeys={[id]} className="pt-24">
-          <Suspense fallback={<p className="p-12 text-muted/80">Loading…</p>}>
+          <Suspense fallback={<PlayerSkeleton />}>
             <WatchOnline key={`${id}/${season}/${episode}`} id={id} streamId={streamId} season={season} episode={episode} onBack={goBack} />
           </Suspense>
         </ErrorBoundary>
@@ -61,7 +61,7 @@ export default function Watch() {
           fallback={
             <>
               {pageBack}
-              <p className="p-24 text-muted/80">Loading…</p>
+              <PlayerSkeleton />
             </>
           }
         >
@@ -109,7 +109,7 @@ function WatchOnline({ id, streamId, season, episode, onBack }) {
   const samePlace = progress?.downloadId === streamProgressId(streamId) && (!isEpisode || (progress.season === season && progress.episode === episode));
   const startAt = samePlace ? progress.position : 0;
   // Saving progress drops the cached state read above, so this component must not render
-  // again while playing (it would load it again, showing "Loading…" in place of the player):
+  // again while playing (it would load it again, showing the loading skeleton in place of the player):
   // everything that changes during playback lives in OnlinePlayback.
   return (
     <OnlinePlayback
@@ -405,5 +405,22 @@ function EmbedPlayer({ stream, title, startAt = 0, onProgress, onPlayerEvent, on
       referrerPolicy="origin"
       className="absolute inset-0 h-full w-full border-0 bg-black"
     />
+  );
+}
+
+// The player's layout while it loads: title at the top, seek bar and buttons at the bottom.
+function PlayerSkeleton() {
+  return (
+    <div className="absolute inset-0 flex flex-col justify-between p-6 pt-24 md:p-12 md:pt-24">
+      <Skeleton className="h-8 w-64 max-w-full" />
+      <div className="space-y-6">
+        <Skeleton className="h-1.5 w-full" />
+        <div className="flex justify-center gap-6">
+          <Skeleton className="h-12 w-12 rounded-full" />
+          <Skeleton className="h-16 w-16 rounded-full" />
+          <Skeleton className="h-12 w-12 rounded-full" />
+        </div>
+      </div>
+    </div>
   );
 }

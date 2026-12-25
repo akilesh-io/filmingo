@@ -10,16 +10,38 @@ const BASE = `${API_URL}/api/v1`;
 const cache = new Map();
 const failed = new Set();
 
+// A dropped connection or a server hiccup often passes, so a request is tried twice more
+// (after 1 s, then 3 s) before it fails. A 4xx answer (not found, a bad filter) is final.
+const RETRY_DELAYS_MS = [1000, 3000];
+
+async function fetchWithRetry(url, options) {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      const res = await fetch(url, options);
+      if (res.status < 500 && res.status !== 429) return res;
+    } catch {
+      // The connection failed: try again.
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return fetch(url, options).catch(() => {
+    throw new Error("Can't reach the server");
+  });
+}
+
+// The error for a failed answer: the API's message, and the HTTP status (`err.status`).
+async function responseError(res, message = "Request failed") {
+  const body = await res.json().catch(() => ({}));
+  return Object.assign(new Error(body.error || `${message} (${res.status})`), { status: res.status });
+}
+
 function get(path) {
   if (!cache.has(path)) {
-    const promise = fetch(BASE + path).then(async (res) => {
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `Request failed (${res.status})`);
-      }
+    const promise = fetchWithRetry(BASE + path).then(async (res) => {
+      if (!res.ok) throw await responseError(res);
       return res.json();
     });
-    // Keep failures until clearFailedRequests() (the Retry button). Dropping them at once
+    // Keep failures until clearFailedRequests() (retrying). Dropping them at once
     // would loop: React re-renders after an error, which would start a new fetch each time.
     promise.catch(() => failed.add(path));
     cache.set(path, promise);
@@ -62,16 +84,13 @@ function invalidatePersonal() {
 }
 
 async function send(method, path, body) {
-  const res = await fetch(BASE + path, {
+  const res = await fetchWithRetry(BASE + path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
     keepalive: true, // progress is also saved while leaving the page
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || `Request failed (${res.status})`);
-  }
+  if (!res.ok) throw await responseError(res);
   invalidatePersonal();
   return res.json();
 }
@@ -92,16 +111,16 @@ export async function getStreamStatus(statusPath) {
 // What a stream's video is: { container, codec, width, height, bitDepth, hdr }, with `hdr`
 // "Dolby Vision" | "HDR10+" | "HDR10" | "HLG" | null. Read from the file once it downloads.
 export async function getStreamInfo(infoPath) {
-  const res = await fetch(API_URL + infoPath);
-  if (!res.ok) throw new Error(`Couldn't read the video's format (${res.status})`);
+  const res = await fetchWithRetry(API_URL + infoPath);
+  if (!res.ok) throw await responseError(res, "Couldn't read the video's format");
   return res.json();
 }
 
 // Subtitle files in a download's torrent: { items: [{ id, label, language, file }] }, and one
 // file's WebVTT text. Plain fetches: the player loads them in effects, not with use().
 export async function getSubtitles(subtitlesPath) {
-  const res = await fetch(API_URL + subtitlesPath);
-  if (!res.ok) throw new Error(`Couldn't list subtitles (${res.status})`);
+  const res = await fetchWithRetry(API_URL + subtitlesPath);
+  if (!res.ok) throw await responseError(res, "Couldn't list subtitles");
   return res.json();
 }
 
@@ -109,14 +128,14 @@ export async function getSubtitles(subtitlesPath) {
 // [{ id, label, fileName, language, languageName, downloads, hearingImpaired, matchesVideo, file }].
 // `language` is a three-letter code ("eng", "tam"…; see SUBTITLE_LANGUAGES).
 export async function searchOnlineSubtitles(subtitlesPath, language) {
-  const res = await fetch(`${API_URL}${subtitlesPath}/search?language=${encodeURIComponent(language)}`);
-  if (!res.ok) throw new Error(`Couldn't search for subtitles (${res.status})`);
+  const res = await fetchWithRetry(`${API_URL}${subtitlesPath}/search?language=${encodeURIComponent(language)}`);
+  if (!res.ok) throw await responseError(res, "Couldn't search for subtitles");
   return (await res.json()).items;
 }
 
 export async function getSubtitleText(filePath) {
-  const res = await fetch(API_URL + filePath);
-  if (!res.ok) throw new Error(`Couldn't load the subtitles (${res.status})`);
+  const res = await fetchWithRetry(API_URL + filePath);
+  if (!res.ok) throw await responseError(res, "Couldn't load the subtitles");
   return res.text();
 }
 

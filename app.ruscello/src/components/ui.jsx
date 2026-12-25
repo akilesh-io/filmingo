@@ -1,5 +1,6 @@
 // Shared building blocks: remote-friendly button and text input, error boundary, rating,
 // and the main button styles.
+import { useEffect, useState } from "react";
 import { ErrorBoundary as BaseErrorBoundary } from "react-error-boundary";
 import { StarFillIcon } from "@primer/octicons-react";
 import { clearFailedRequests } from "@/lib/api";
@@ -37,7 +38,9 @@ export function TvTextInput({ focusKey, onSubmit, onKeyDown, ...inputProps }) {
   return <input ref={ref} onKeyDown={handleKeyDown} {...inputProps} />;
 }
 
-// Catches a failed load (e.g. the movie API is down) and offers a retry.
+// Catches a failed load (e.g. the movie API is down), says what failed and offers Retry.
+// A temporary failure (no connection, a server error) is also retried by itself every
+// AUTO_RETRY_SECONDS, and at once when the device comes back online; a 4xx (not found) isn't.
 // `resetKeys`: when any of them changes, the boundary clears its error. Retrying (or a reset)
 // clears failed API requests, so they are fetched again.
 // (React only lets class components catch render errors, so the class lives in
@@ -50,23 +53,58 @@ export function ErrorBoundary({ label = "Couldn't load this", resetKeys, classNa
       resetKeys={resetKeys}
       onReset={clearFailedRequests}
       fallbackRender={({ error, resetErrorBoundary }) => (
-        <div className={`flex items-center gap-4 px-6 py-6 text-danger-soft md:px-12 ${className}`}>
-          <span>
-            {label}: {error.message}
-          </span>
-          <TvButton
-            className="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-hover"
-            onClick={resetErrorBoundary}
-          >
-            Retry
-          </TvButton>
-          {actions}
-        </div>
+        <ErrorMessage label={label} error={error} onRetry={resetErrorBoundary} className={className} actions={actions} />
       )}
     >
       {children}
     </BaseErrorBoundary>
   );
+}
+
+const AUTO_RETRY_SECONDS = 10;
+
+function isTemporary(error) {
+  return !error.status || error.status >= 500 || error.status === 429;
+}
+
+function ErrorMessage({ label, error, onRetry, className, actions }) {
+  const autoRetry = isTemporary(error);
+  const [secondsLeft, setSecondsLeft] = useState(AUTO_RETRY_SECONDS);
+
+  useEffect(() => {
+    if (!autoRetry) return;
+    const timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
+    window.addEventListener("online", onRetry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", onRetry);
+    };
+  }, [autoRetry, onRetry]);
+
+  useEffect(() => {
+    if (autoRetry && secondsLeft <= 0) onRetry();
+  }, [autoRetry, secondsLeft, onRetry]);
+
+  return (
+    <div className={`flex flex-wrap items-center gap-4 px-6 py-6 md:px-12 ${className}`}>
+      <span className="text-danger-soft">
+        {label}: {error.message}
+        {autoRetry && <span className="block text-sm text-muted">Trying again in {Math.max(secondsLeft, 0)} s</span>}
+      </span>
+      <TvButton
+        className="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-hover"
+        onClick={onRetry}
+      >
+        {autoRetry ? "Retry now" : "Retry"}
+      </TvButton>
+      {actions}
+    </div>
+  );
+}
+
+// A grey pulsing block in the shape of what is loading; size it with `className`.
+export function Skeleton({ className = "" }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded bg-white/10 ${className}`} />;
 }
 
 // A star icon and a value (e.g. 7.8 or "7+"). The icon scales with the surrounding text.

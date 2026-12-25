@@ -2,7 +2,7 @@
 import { use, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CheckIcon, PlusIcon } from "@primer/octicons-react";
-import { Rating } from "@/components/ui";
+import { Rating, Skeleton } from "@/components/ui";
 import { getRow, mediaUrl, addToList, getMyState, removeFromList, getMovie } from "@/lib/api";
 import { useDragToScroll } from "@/lib/hooks";
 import { episodeLabel } from "@/lib/playback";
@@ -13,6 +13,13 @@ import { FocusContext, useTvFocusable } from "@/lib/tv";
 const CARD_HEIGHTS = {
   landscape: "h-36 md:h-40 2xl:h-48",
   poster: "h-56 md:h-64 2xl:h-80",
+};
+// Grid columns one card wide at those heights (2:3 posters, 16:9 landscape).
+const CARD_COLUMNS = {
+  landscape:
+    "grid-cols-[repeat(auto-fill,16rem)] md:grid-cols-[repeat(auto-fill,calc(10rem*16/9))] 2xl:grid-cols-[repeat(auto-fill,calc(12rem*16/9))]",
+  poster:
+    "grid-cols-[repeat(auto-fill,calc(14rem*2/3))] md:grid-cols-[repeat(auto-fill,calc(16rem*2/3))] 2xl:grid-cols-[repeat(auto-fill,calc(20rem*2/3))]",
 };
 
 // A titled, horizontally scrolling row of movie cards (landscape, or posters as a fallback). The row is a focus container:
@@ -45,6 +52,35 @@ function RowContent({ rowKey, title, movies, onSelect }) {
         </div>
       </FocusContext.Provider>
     </section>
+  );
+}
+
+// Wrapping lines of cards (search results), centred: columns one card wide, so the lines and
+// every batch below line up. Every card takes the setting's shape (`oneShape`): a movie
+// without that picture shows its other one cropped to fit.
+export function MovieGrid({ focusKey: key, movies, onSelect }) {
+  const { ref, focusKey } = useTvFocusable({ focusKey: key, saveLastFocusedChild: true });
+  const cardStyle = useSetting("cardStyle");
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <div ref={ref} className={`grid justify-center justify-items-center gap-4 py-2 ${CARD_COLUMNS[cardStyle]}`}>
+        {movies.map((movie) => (
+          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} oneShape />
+        ))}
+      </div>
+    </FocusContext.Provider>
+  );
+}
+
+export function MovieGridSkeleton() {
+  const cardStyle = useSetting("cardStyle");
+  const shape = cardStyle === "poster" ? "aspect-[2/3]" : "aspect-video";
+  return (
+    <div aria-busy="true" className={`grid justify-center gap-4 py-2 ${CARD_COLUMNS[cardStyle]}`}>
+      {Array.from({ length: 12 }, (_, i) => (
+        <Skeleton key={i} className={`${CARD_HEIGHTS[cardStyle]} ${shape} rounded-md`} />
+      ))}
+    </div>
   );
 }
 
@@ -105,14 +141,16 @@ function imageChoices(movie, cardStyle) {
 // Pointed at with a mouse (desktop) or focused with the remote (TV), the card grows and,
 // after a moment, plays its stills as a short clip (StillsPreview). A mouse also gets a My
 // list button in the corner (ListToggle). Phones have no hover: a tap opens the movie.
-export function MovieCard({ movie, focusKey, onSelect, className = "" }) {
+export function MovieCard({ movie, focusKey, onSelect, oneShape = false, className = "" }) {
   const select = () => onSelect(movie, focusKey);
   const cardStyle = useSetting("cardStyle");
   // Failed images, counted per style: switching style starts from its first choice again.
   const [failures, setFailures] = useState({ cardStyle, count: 0 });
   const failed = failures.cardStyle === cardStyle ? failures.count : 0;
   const image = imageChoices(movie, cardStyle)[failed];
-  const landscape = image ? image.landscape : cardStyle !== "poster";
+  const landscape = image && !oneShape ? image.landscape : cardStyle !== "poster";
+  // Stills carry no title art, so their title always shows; posters show it when grown.
+  const imageHasTitle = image && !image.landscape;
 
   // Grown: pointed at with a mouse, or focused while on a remote or keyboard. The stills
   // preview starts once it has stayed grown for PREVIEW_DELAY_MS.
@@ -180,12 +218,11 @@ export function MovieCard({ movie, focusKey, onSelect, className = "" }) {
           </span>
         )}
 
-        {/* Landscape stills carry no title art: their title is always shown. Posters show it when grown. */}
         <div
           className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 to-transparent p-2 pt-8 transition-opacity ${
             movie.progress?.duration > 0 ? "pb-3.5" : ""
           } ${
-            landscape || grown ? "" : "opacity-0"
+            imageHasTitle && !grown ? "opacity-0" : ""
           }`}
         >
           <p className={`font-semibold text-white ${landscape ? "line-clamp-1 text-sm md:text-base" : "line-clamp-2 text-sm"}`}>

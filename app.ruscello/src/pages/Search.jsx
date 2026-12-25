@@ -1,7 +1,7 @@
 import { Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { XIcon, CheckIcon, TriangleDownIcon } from "@primer/octicons-react";
-import { MovieCard, MovieRowSkeleton } from "@/components/MovieCards";
+import { MovieGrid, MovieGridSkeleton } from "@/components/MovieCards";
 import { ErrorBoundary, primaryButton, TvButton, Rating } from "@/components/ui";
 import { getSearchOptions, searchMovies } from "@/lib/api";
 import { useOpenMovie, useNearScreen } from "@/lib/hooks";
@@ -53,7 +53,7 @@ export default function Search() {
       </ErrorBoundary>
 
       <ErrorBoundary label="Search failed" resetKeys={[key]}>
-        <Suspense fallback={<MovieRowSkeleton title="Searching…" />}>
+        <Suspense fallback={<MovieGridSkeleton />}>
           {/* Keyed by the search: new filters start again from the first batch. */}
           <Results key={key} filters={filters} />
         </Suspense>
@@ -124,7 +124,7 @@ function Results({ filters }) {
   return (
     <div className="space-y-6">
       {Array.from({ length: batches }, (_, i) => (
-        <Suspense key={i} fallback={<MovieRowSkeleton title="Loading more…" />}>
+        <Suspense key={i} fallback={<MovieGridSkeleton />}>
           <Batch filters={filters} page={i + 1} last={i + 1 === batches} onMore={() => setBatches((count) => count + 1)} onSelect={openMovie} />
         </Suspense>
       ))}
@@ -154,7 +154,7 @@ function Batch({ filters, page, last, onMore, onSelect }) {
         </p>
       )}
       {page > 1 && !items.length && <p className="text-muted/80">No matches in this batch.</p>}
-      {items.length > 0 && <Grid focusKey={gridKey} movies={items} onSelect={onSelect} />}
+      {items.length > 0 && <MovieGrid focusKey={gridKey} movies={items} onSelect={onSelect} />}
       {/* An empty batch (filters checked page by page) doesn't load the next by itself, so
           a rare match can't set off search after search: the button asks first. */}
       {last && hasMore && items.length > 0 && <LoadWhenNear onNear={onMore} />}
@@ -180,20 +180,6 @@ function LoadWhenNear({ onNear }) {
     if (near) loadNext();
   }, [near]);
   return <div ref={markerRef} aria-hidden="true" className="h-px" />;
-}
-
-function Grid({ focusKey: key, movies, onSelect }) {
-  const { ref, focusKey } = useTvFocusable({ focusKey: key, saveLastFocusedChild: true });
-  return (
-    <FocusContext.Provider value={focusKey}>
-      {/* Wrapping rows of equal-height cards: landscape and poster fallbacks mix cleanly. */}
-      <div ref={ref} className="flex flex-wrap gap-4 py-2">
-        {movies.map((movie) => (
-          <MovieCard key={movie.id} movie={movie} focusKey={`${key}_${movie.id}`} onSelect={onSelect} />
-        ))}
-      </div>
-    </FocusContext.Provider>
-  );
 }
 
 // A filter for remotes: a button showing the current value; Enter opens a dialog of options

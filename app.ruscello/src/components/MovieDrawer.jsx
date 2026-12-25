@@ -1,5 +1,5 @@
 import { Suspense, use, useEffect, useEffectEvent, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
   ArrowDownIcon,
@@ -7,7 +7,6 @@ import {
   CheckIcon,
   CopyIcon,
   DownloadIcon,
-  GlobeIcon,
   PlayIcon,
   PlusIcon,
   XIcon,
@@ -117,8 +116,6 @@ function Drawer({ id }) {
 }
 
 function Details({ id, onShowMovie }) {
-  // Opened on API streaming: watching online comes first.
-  const preferOnline = useLocation().pathname === "/api-streaming";
   const movie = use(getMovie(id));
   const mine = use(getMyState(id));
   const { ref, focusKey } = useTvFocusable({ focusKey: ACTIONS_FOCUS_KEY, saveLastFocusedChild: true, ...SCROLL_TO_DRAWER_TOP });
@@ -153,7 +150,7 @@ function Details({ id, onShowMovie }) {
                 {isSeries ? (
                   nextUp && <SeriesPlayButton series={movie} nextUp={nextUp} progress={mine.progress} />
                 ) : (
-                  <PlayButtons movie={movie} progress={mine.progress} preferOnline={preferOnline} />
+                  <PlayButton movie={movie} progress={mine.progress} />
                 )}
                 <ListButton movieId={movie.id} inList={mine.inList} />
               </div>
@@ -172,8 +169,14 @@ function Details({ id, onShowMovie }) {
 
       {start && <SeriesEpisodes series={movie} start={start} progress={mine.progress} />}
 
-      {(movie.streams?.length ?? 0) > 1 && (
-        <OnlinePlayers players={movie.streams.map((stream) => ({ stream, path: watchOnlinePath(movie.id, stream.id) }))} />
+      {/* With a torrent to play, every online player is listed here, away from Play; without one,
+          Play is the first online player, so this lists the others. */}
+      {(movie.streams?.length ?? 0) > (hasTorrent(movie) ? 0 : 1) && (
+        <OnlinePlayers
+          title="Watch online"
+          progress={mine.progress}
+          players={movie.streams.map((stream) => ({ stream, path: watchOnlinePath(movie.id, stream.id) }))}
+        />
       )}
       {(nextUp?.episode.streams.length ?? 0) > 1 && (
         <OnlinePlayers
@@ -196,44 +199,37 @@ function Details({ id, onShowMovie }) {
   );
 }
 
-// Play the torrent (the best version this device can play) and watch online (the first
-// embed player). Resume continues the way it was last watched, and that comes first;
-// otherwise online comes first when the movie was opened from API streaming.
-function PlayButtons({ movie, progress, preferOnline }) {
+function hasTorrent(movie) {
+  return Boolean(pickDownload(movie.downloads));
+}
+
+// The one main button: the torrent (the best version this device can play, or the one last
+// watched). A movie without a torrent this device can play gets the first online player.
+function PlayButton({ movie, progress }) {
   const navigate = useNavigate();
+  const resume = progress && `Resume from ${formatTime(progress.position)}`;
+  const resumeDownload = progress && movie.downloads.find((d) => d.id === progress.downloadId && canPlay(d));
+  const download = resumeDownload ?? pickDownload(movie.downloads);
   const streams = movie.streams ?? [];
   const resumeStream = progress && streams.find((s) => streamProgressId(s.id) === progress.downloadId);
   const stream = resumeStream ?? streams[0];
-  const resumeDownload = progress && movie.downloads.find((d) => d.id === progress.downloadId && canPlay(d));
-  const download = resumeDownload ?? pickDownload(movie.downloads);
-  const resume = progress && `Resume from ${formatTime(progress.position)}`;
 
-  const torrent = download && {
-    key: "torrent",
-    path: watchPath(movie.id, download.id),
-    label: resume && !resumeStream ? resume : `Play ${download.quality}`,
-    Icon: PlayIcon,
-  };
-  const online = stream && {
-    key: "online",
-    path: watchOnlinePath(movie.id, stream.id),
-    label: resumeStream ? `${resume} online` : "Watch online",
-    Icon: GlobeIcon,
-  };
-  const onlineFirst = resumeStream ? true : resumeDownload ? false : preferOnline || !torrent;
-  const buttons = (onlineFirst ? [online, torrent] : [torrent, online]).filter(Boolean);
+  let path, label;
+  if (download) {
+    path = watchPath(movie.id, download.id);
+    label = resumeDownload ? resume : `Play ${download.quality}`;
+  } else if (stream) {
+    path = watchOnlinePath(movie.id, stream.id);
+    label = resumeStream ? resume : "Watch online";
+  } else {
+    return null;
+  }
 
-  return buttons.map(({ key, path, label, Icon }, i) => (
-    <TvButton
-      key={key}
-      focusKey={i === 0 ? "DETAILS_PLAY" : "DETAILS_PLAY_ALT"}
-      {...SCROLL_TO_DRAWER_TOP}
-      className={i === 0 ? primaryButton : secondaryButton}
-      onClick={() => navigate(path)}
-    >
-      <Icon size={24} /> {label}
+  return (
+    <TvButton focusKey="DETAILS_PLAY" {...SCROLL_TO_DRAWER_TOP} className={primaryButton} onClick={() => navigate(path)}>
+      <PlayIcon size={24} /> {label}
     </TvButton>
-  ));
+  );
 }
 
 function ListButton({ movieId, inList: initial }) {
@@ -284,11 +280,10 @@ function SeriesPlayButton({ series, nextUp, progress }) {
   );
 }
 
-// Every embed player that has the movie (or the series' next episode), when there's more than
-// one: "Watch online" plays the first (or the one last watched with), and these are the others
-// to try when it doesn't work. A player that reports no playback (`events`) can't save the
-// place or offer Up next. `players`: [{ stream, path }].
-function OnlinePlayers({ players, title = "Online players" }) {
+// Embed players for the movie (or the series' next episode), to try another when one doesn't
+// work. A player that reports no playback (`events`) can't save the place or offer Up next.
+// The one last watched with says where it resumes. `players`: [{ stream, path }].
+function OnlinePlayers({ players, title = "Online players", progress }) {
   const navigate = useNavigate();
   const { ref, focusKey } = useTvFocusable({ focusKey: "DETAILS_PLAYERS", saveLastFocusedChild: true });
 
@@ -301,7 +296,13 @@ function OnlinePlayers({ players, title = "Online players" }) {
             <li key={stream.id} className="flex items-center gap-4 rounded-lg bg-ink-900 p-4">
               <div className="min-w-0 flex-1">
                 <p className="text-lg font-bold">{stream.name}</p>
-                <p className="text-sm text-muted/80">{stream.events ? "Saves your place" : "Doesn't save your place"}</p>
+                <p className="text-sm text-muted/80">
+                  {progress?.downloadId === streamProgressId(stream.id)
+                    ? `Resume from ${formatTime(progress.position)}`
+                    : stream.events
+                      ? "Saves your place"
+                      : "Doesn't save your place"}
+                </p>
               </div>
               <TvButton
                 aria-label={`Watch online with ${stream.name}`}
