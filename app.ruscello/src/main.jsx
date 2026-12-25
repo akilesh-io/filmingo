@@ -1,10 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import App from "./App.jsx";
-import "./styles/globals.css";
-import { trackInputMode } from "@/tv/inputMode";
-import { initNavigation } from "@/tv/navigation";
+import App from "@/App";
+import { initNavigation, trackInputMode } from "@/lib/tv";
+import "@/globals.css";
 
 initNavigation();
 trackInputMode();

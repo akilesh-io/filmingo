@@ -1,12 +1,9 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { CheckCircleFillIcon } from "@primer/octicons-react";
-import { interfaceZoom, useInterfaceZoom } from "@/lib/interfaceSize";
 import { deviceCapabilities } from "@/lib/playback";
-import { setSetting, useSetting } from "@/lib/settings";
-import { FocusContext, setFocus } from "@/tv/navigation";
-import useTvFocusable from "@/tv/useTvFocusable";
-import useBackKey from "@/tv/useBackKey";
+import { interfaceZoom, useInterfaceZoom, setSetting, useSetting } from "@/lib/settings";
+import { FocusContext, setFocus, useTvFocusable, useBackKey } from "@/lib/tv";
 
 const CARD_STYLES = [
   { value: "landscape", label: "Landscape thumbnails", hint: "16:9 stills" },

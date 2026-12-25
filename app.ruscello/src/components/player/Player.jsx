@@ -15,26 +15,31 @@ import {
   UndoIcon,
   UnmuteIcon,
 } from "@primer/octicons-react";
-import { getStreamInfo, getStreamStatus } from "@/api/catalog";
-import { isPhoneOrTablet, isTvBrowser } from "@/lib/interfaceSize";
-import { formatTime, hdrSupport } from "@/lib/playback";
-import { useUpNextTiming } from "@/lib/upNext";
-import { setSetting, useSetting } from "@/lib/settings";
-import { cuesAt } from "@/lib/subtitles";
-import { FocusContext, pause as pauseNavigation, resume as resumeNavigation, setFocus } from "@/tv/navigation";
-import { getRemoteAction, isEditable } from "@/tv/remoteKeys";
-import TvButton from "@/tv/TvButton";
-import useTvFocusable from "@/tv/useTvFocusable";
-import SeekBar from "./SeekBar";
-import SettingsPanel from "./SettingsPanel";
-import UpNextCard from "./UpNextCard";
-import useAudioDelay from "./useAudioDelay";
-import useCasting from "./useCasting";
-import useGestures from "./useGestures";
-import useScreenRotation from "./useScreenRotation";
-import useSubtitles from "./useSubtitles";
+import SettingsPanel from "@/components/player/SettingsPanel";
+import UpNextCard from "@/components/player/UpNextCard";
+import {
+  cuesAt,
+  useAudioDelay,
+  useCasting,
+  useGestures,
+  useScreenRotation,
+  useSubtitles,
+} from "@/components/player/hooks";
+import { TvButton } from "@/components/ui";
+import { getStreamInfo, getStreamStatus } from "@/lib/api";
+import { formatTime, hdrSupport, useUpNextTiming } from "@/lib/playback";
+import { isPhoneOrTablet, isTvBrowser, setSetting, useSetting } from "@/lib/settings";
+import {
+  FocusContext,
+  pause as pauseNavigation,
+  resume as resumeNavigation,
+  setFocus,
+  getRemoteAction,
+  isEditable,
+  useTvFocusable,
+} from "@/lib/tv";
 
-export const PLAY_FOCUS_KEY = "PLAYER_PLAY";
+const PLAY_FOCUS_KEY = "PLAYER_PLAY";
 const SETTINGS_FOCUS_KEY = "PLAYER_SETTINGS_BUTTON";
 const CONTROLS_IDLE_MS = 3000; // hide the controls after this long without input, while playing
 const SKIP_SECONDS = 10;
@@ -704,4 +709,79 @@ function describeError(err, video) {
   const mediaError = video?.error?.code;
   if (mediaError === 2 /* NETWORK */) return "The stream stopped: no peers are sending data right now. Try again later or pick another version.";
   return `Playback failed${err?.code ? ` (Shaka error ${err.code})` : err?.message ? `: ${err.message}` : ""}.`;
+}
+
+// The timeline. Remote: focus it and press left/right to seek by `step` seconds (it keeps
+// left/right; up/down leave it). Mouse and touch: press or drag anywhere on it; the time
+// under the pointer shows while dragging and is applied on release.
+function SeekBar({ current, duration, buffered = 0, step, onSeek, onActivity }) {
+  const barRef = useRef(null);
+  const [drag, setDrag] = useState(null); // seconds under the pointer while dragging
+  const { ref, focused } = useTvFocusable({
+    focusKey: "PLAYER_SEEK",
+    onArrowPress: (direction) => {
+      if (direction !== "left" && direction !== "right") return true;
+      onSeek(Math.min(Math.max(0, current + (direction === "right" ? step : -step)), Math.max(0, duration - 1)));
+      onActivity?.();
+      return false;
+    },
+    onEnterPress: () => {},
+  });
+
+  const timeAt = (clientX) => {
+    const rect = barRef.current.getBoundingClientRect();
+    return Math.min(Math.max(0, (clientX - rect.left) / rect.width), 1) * duration;
+  };
+  const onPointerDown = (e) => {
+    if (!duration) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag(timeAt(e.clientX));
+    onActivity?.();
+  };
+  const onPointerMove = (e) => {
+    if (drag === null) return;
+    setDrag(timeAt(e.clientX));
+    onActivity?.();
+  };
+  const onPointerUp = (e) => {
+    if (drag === null) return;
+    onSeek(timeAt(e.clientX));
+    setDrag(null);
+  };
+
+  const shown = drag ?? current;
+  const pct = (s) => (duration ? `${(s / duration) * 100}%` : "0%");
+
+  return (
+    <div className="flex items-center gap-3 text-sm font-medium text-white/80 md:gap-4">
+      <span className="min-w-12 text-right tabular-nums md:w-20">{formatTime(shown)}</span>
+      <div
+        ref={ref}
+        role="slider"
+        aria-label="Seek"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(shown)}
+        aria-valuetext={formatTime(shown)}
+        tabIndex={-1}
+        className="own-focus relative flex-1 cursor-pointer touch-none py-3"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => setDrag(null)}
+      >
+        <div ref={barRef} className={`relative rounded-full bg-white/25 transition-[height] ${focused || drag !== null ? "h-2" : "h-1"}`}>
+          <div className="absolute inset-y-0 left-0 rounded-full bg-white/30" style={{ width: pct(buffered) }} />
+          <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: pct(shown) }} />
+          <div
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow transition-[width,height] ${
+              focused || drag !== null ? "h-5 w-5" : "h-3 w-3"
+            }`}
+            style={{ left: pct(shown) }}
+          />
+        </div>
+      </div>
+      <span className="min-w-12 tabular-nums md:w-20">{formatTime(duration)}</span>
+    </div>
+  );
 }

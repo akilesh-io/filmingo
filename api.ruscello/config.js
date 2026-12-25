@@ -7,7 +7,7 @@ module.exports = {
     yts: {
       // The YTS API host has moved before (yts.gg -> movies-api.accel.li).
       apiUrl: process.env.YTS_API_URL || "https://movies-api.accel.li/api/v2",
-      // Keep a local copy of the catalogue (providers/ytsIndex.js) so search can filter by
+      // Keep a local copy of the catalogue (in providers/yts.js) so search can filter by
       // language and year. YTS_SEARCH_INDEX=off turns it off.
       searchIndex: process.env.YTS_SEARCH_INDEX !== "off",
     },
@@ -48,7 +48,7 @@ module.exports = {
   //   sandbox     whether the iframe runs sandboxed (no pop-ups, and it can't redirect the
   //               app). "auto" (the default): sandboxed unless the player's code refuses
   //               it, which the API checks at start and every 6 hours
-  //               (lib/sandboxCheck.js). true or false forces it
+  //               (providers/players.js). true or false forces it
   players: [
     {
       id: "vidy",
@@ -88,7 +88,7 @@ module.exports = {
     youtubeEmbed: "https://www.youtube-nocookie.com/embed/{key}",
   },
 
-  // Online subtitle search in the player (lib/onlineSubtitles.js), like VLC's and MX Player's.
+  // Online subtitle search in the player (lib/subtitles.js), like VLC's and MX Player's.
   // OpenSubtitles.org's REST API needs no account or key; "TemporaryUserAgent" is the user
   // agent it documents for apps without a registered one. Subtitle files are fetched from
   // downloadHost only.

@@ -5,7 +5,7 @@
 // - Pages stop at 500.
 const { cachedJson } = require("../lib/cachedJson");
 const { imagePath } = require("../lib/media");
-const { youtubeTrailer } = require("./trailer");
+const { youtubeTrailer } = require("./players");
 const config = require("../config");
 
 const { apiUrl, imageUrl, apiKey } = config.catalogs.tmdb;

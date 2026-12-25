@@ -1,11 +1,16 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { CheckIcon, SearchIcon, UploadIcon, XIcon } from "@primer/octicons-react";
-import { FocusContext, setFocus } from "@/tv/navigation";
-import { getRemoteAction } from "@/tv/remoteKeys";
-import TvButton from "@/tv/TvButton";
-import useTvFocusable from "@/tv/useTvFocusable";
-import { chipClass as chip } from "./chipClass";
-import OnlineSubtitleSearch from "./OnlineSubtitleSearch";
+import {
+  CheckIcon,
+  SearchIcon,
+  UploadIcon,
+  XIcon,
+  ArrowLeftIcon,
+  CheckCircleFillIcon,
+  DownloadIcon,
+} from "@primer/octicons-react";
+import { SUBTITLE_LANGUAGES } from "@/components/player/hooks";
+import { TvButton } from "@/components/ui";
+import { FocusContext, setFocus, getRemoteAction, useTvFocusable } from "@/lib/tv";
 
 const SUBTITLE_SIZES = [
   { value: "small", label: "Small" },
@@ -105,11 +110,11 @@ export default function SettingsPanel({ subtitles, audio, versions, onClose }) {
                       remote moves between them with Right and reaches them with Down. */}
                   <div className="flex w-full flex-wrap gap-2">
                     {subtitles.onSearch && (
-                      <TvButton focusKey={SEARCH_FOCUS_KEY} className={chip(false)} onClick={() => setSearching(true)}>
+                      <TvButton focusKey={SEARCH_FOCUS_KEY} className={chipClass(false)} onClick={() => setSearching(true)}>
                         <SearchIcon size={16} /> Search online…
                       </TvButton>
                     )}
-                    <TvButton focusKey="PS_SUB_FILE" className={chip(false)} onClick={() => fileRef.current?.click()}>
+                    <TvButton focusKey="PS_SUB_FILE" className={chipClass(false)} onClick={() => fileRef.current?.click()}>
                       <UploadIcon size={16} /> From this device…
                     </TvButton>
                   </div>
@@ -197,7 +202,7 @@ function Options({ prefix, items, selected, onSelect }) {
         focusKey={`${prefix}${item.id || "off"}`}
         role="radio"
         aria-checked={isSelected}
-        className={chip(isSelected)}
+        className={chipClass(isSelected)}
         onClick={() => onSelect(item.id)}
       >
         {item.label}
@@ -216,7 +221,7 @@ function Stepper({ prefix, value, onChange, steps, format, min = -Infinity }) {
         <TvButton
           key={`-${s}`}
           focusKey={`${prefix}_-${s}`}
-          className={chip(false)}
+          className={chipClass(false)}
           disabled={value - s < min - 1e-9}
           onClick={() => onChange(round(value - s))}
         >
@@ -227,13 +232,125 @@ function Stepper({ prefix, value, onChange, steps, format, min = -Infinity }) {
         {format(value)}
       </span>
       {[...steps].reverse().map((s) => (
-        <TvButton key={`+${s}`} focusKey={`${prefix}_+${s}`} className={chip(false)} onClick={() => onChange(round(value + s))}>
+        <TvButton key={`+${s}`} focusKey={`${prefix}_+${s}`} className={chipClass(false)} onClick={() => onChange(round(value + s))}>
           +{s}
         </TvButton>
       ))}
-      <TvButton focusKey={`${prefix}_reset`} className={chip(false)} disabled={value === 0} onClick={() => onChange(0)}>
+      <TvButton focusKey={`${prefix}_reset`} className={chipClass(false)} disabled={value === 0} onClick={() => onChange(0)}>
         Reset
       </TvButton>
     </>
   );
 }
+
+const DEFAULT_LANGUAGE = "eng";
+const compactNumber = new Intl.NumberFormat("en", { notation: "compact" });
+
+const languageFocusKey = (code) => `PS_OS_LANG_${code}`;
+
+// The settings panel's "Search online" view, like VLC's and MX Player's subtitle search:
+// pick a language, then a subtitle. The ones made for this exact video file come first,
+// marked "Matches this video" (they are in sync).
+//
+// onSearch(language) -> Promise<[{ id, label, fileName, languageName, downloads,
+//   hearingImpaired, matchesVideo }]>; onPick(result); onBack() returns to the settings.
+function OnlineSubtitleSearch({ initialLanguage, onSearch, onPick, onBack }) {
+  const startLanguage = SUBTITLE_LANGUAGES.some((l) => l.code === initialLanguage) ? initialLanguage : DEFAULT_LANGUAGE;
+  const [language, setLanguage] = useState(startLanguage);
+  // The last answer, for the language it was asked for: while it is for another one, the
+  // search is still running.
+  const [answer, setAnswer] = useState({ language: null, results: [], error: null });
+
+  const search = useEffectEvent((code) => onSearch(code));
+  useEffect(() => {
+    let stop = false;
+    search(language).then(
+      (results) => !stop && setAnswer({ language, results, error: null }),
+      (err) => !stop && setAnswer({ language, results: [], error: err.message }),
+    );
+    return () => {
+      stop = true;
+    };
+  }, [language]);
+
+  useEffect(() => {
+    setFocus(languageFocusKey(startLanguage));
+    // Only when the view opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const searching = answer.language !== language;
+  const languageName = SUBTITLE_LANGUAGES.find((l) => l.code === language)?.name;
+
+  return (
+    <>
+      <div className="flex items-center gap-3 pb-2">
+        <TvButton focusKey="PS_OS_BACK" aria-label="Back to settings" className={`${chipClass(false)} px-3`} onClick={onBack}>
+          <ArrowLeftIcon size={16} />
+        </TvButton>
+        <h3 className="text-lg font-semibold text-white">Search subtitles online</h3>
+      </div>
+
+      <section className="py-5">
+        <h4 className="text-xs font-semibold uppercase tracking-widest text-muted">Language</h4>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {SUBTITLE_LANGUAGES.map((l) => (
+            <TvButton
+              key={l.code}
+              focusKey={languageFocusKey(l.code)}
+              role="radio"
+              aria-checked={l.code === language}
+              className={chipClass(l.code === language)}
+              onClick={() => setLanguage(l.code)}
+            >
+              {l.name}
+            </TvButton>
+          ))}
+        </div>
+      </section>
+
+      <section className="py-5" aria-live="polite" aria-busy={searching}>
+        <h4 className="text-xs font-semibold uppercase tracking-widest text-muted">Results</h4>
+        <div className="mt-3 flex flex-col gap-2 pb-6">
+          {searching && <p className="text-sm text-muted">Searching OpenSubtitles…</p>}
+          {!searching && answer.error && <p className="text-sm text-danger-soft">{answer.error}</p>}
+          {!searching && !answer.error && answer.results.length === 0 && (
+            <p className="text-sm text-muted">No {languageName} subtitles found for this movie.</p>
+          )}
+          {!searching &&
+            answer.results.map((result) => <ResultButton key={result.id} result={result} onPick={() => onPick(result)} />)}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function ResultButton({ result, onPick }) {
+  return (
+    <TvButton
+      focusKey={`PS_OS_RESULT_${result.id}`}
+      title={result.fileName}
+      className="w-full rounded-lg bg-white/5 px-4 py-3 text-left hover:bg-white/10"
+      onClick={onPick}
+    >
+      <span className="block truncate text-sm font-medium text-white">{result.label}</span>
+      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        {result.matchesVideo && (
+          <span className="inline-flex items-center gap-1 font-semibold text-ok">
+            <CheckCircleFillIcon size={12} /> Matches this video
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1">
+          <DownloadIcon size={12} /> {compactNumber.format(result.downloads)}
+        </span>
+        {result.hearingImpaired && <span>Hearing impaired</span>}
+      </span>
+    </TvButton>
+  );
+}
+
+// The round option buttons of the player's settings panel; `selected` fills it with the accent.
+const chipClass = (selected) =>
+  `round-focus inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm disabled:opacity-40 ${
+    selected ? "bg-accent font-semibold text-white" : "bg-white/10 text-white/90 hover:bg-white/20"
+  }`;

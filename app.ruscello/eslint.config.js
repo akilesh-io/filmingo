@@ -18,6 +18,8 @@ export default defineConfig([
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "no-unused-vars": ["error", { varsIgnorePattern: "^[A-Z_]", argsIgnorePattern: "^_" }],
+      // A file's top-level code can't use a constant defined further down (it throws on load).
+      "no-use-before-define": ["error", { functions: false, classes: false, variables: false }],
     },
   },
 ]);

@@ -1,3 +1,6 @@
+// Subtitles: turning SRT/VTT files into clean WebVTT (used for torrents' own subtitle files
+// too), and the online search below.
+//
 // Online subtitle search for the player, the way VLC and MX Player do it: OpenSubtitles.org,
 // searched by the movie's IMDb id and by the video file's OpenSubtitles hash. A subtitle found
 // by hash was made for this exact file, so it is in sync: those come first, then the ones
@@ -12,7 +15,88 @@ const config = require("../config").subtitles.openSubtitles;
 const { cachedJson, upstreamError } = require("./cachedJson");
 const { CACHE_DIR } = require("./media");
 const { logUpstream } = require("./requestLog");
-const { toVtt } = require("./vtt");
+
+// --- Subtitle files -> clean WebVTT ---------------------------------------------------------
+
+// Subtitle file bytes (SRT or WebVTT) -> WebVTT text (toVtt), without ad cues (removeSubtitleAds, below).
+
+// UTF-8 when the bytes are valid UTF-8 (other encodings almost never are). Otherwise
+// `encoding`, the character set the source names (OpenSubtitles does, e.g. "CP1251", but
+// it is a guess and is sometimes wrong), and Windows-1252 when it names none.
+function decode(bytes, encoding) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    // Not UTF-8.
+  }
+  try {
+    return new TextDecoder(encoding || "windows-1252").decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes); // a name TextDecoder doesn't know
+  }
+}
+
+function toVtt(bytes, encoding) {
+  let text = decode(bytes, encoding);
+  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (!text.startsWith("WEBVTT")) {
+    // SRT timestamps use a comma before the milliseconds.
+    text = "WEBVTT\n\n" + text.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+  }
+  return removeSubtitleAds(text);
+}
+
+// Removes advertising cues from subtitles before the API serves them. Release groups and
+// subtitle sites put their own lines into the files, such as "Downloaded from YTS.BZ" or
+// "Advertise your product or brand here", usually in the first and last seconds.
+//
+// A cue is dropped when one of its lines matches an ad phrase, or when every line is just a
+// web address. Ordinary dialogue is kept, even when it mentions a website.
+const AD_PHRASES = [
+  /downloaded from/i,
+  /\byify\b/i,
+  /\byts\.\w+/i,
+  /advertise your (product|brand)/i,
+  /opensubtitles/i,
+  /\bosdb\.\w+/i,
+  /watch online movies/i,
+  /\bsubscene\b/i,
+  /\baddic7ed\b/i,
+  /\bpodnapisi\b/i,
+  /become (a )?vip member/i,
+  /support us and become/i,
+  /\b(subtitles?|subs|captions?) (by|from|ripped by|synced by|downloaded from|provided by)\b/i,
+  /\b(re)?sync(ed|hronized)?( and corrected)? by\b/i,
+  /\bripped by\b/i,
+];
+
+const WEB_ADDRESS = /^(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)*\.[a-z]{2,6}(\/\S*)?$/i;
+
+function isAdLine(line) {
+  return AD_PHRASES.some((phrase) => phrase.test(line));
+}
+
+function isAdCue(textLines) {
+  const lines = textLines.map((line) => line.replace(/<[^>]+>/g, "").trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  if (lines.some(isAdLine)) return true;
+  return lines.every((line) => WEB_ADDRESS.test(line));
+}
+
+// Takes WebVTT text, returns it without the ad cues. Blocks without a timing line (the
+// header, NOTE and STYLE blocks) are kept as they are.
+function removeSubtitleAds(vtt) {
+  const blocks = vtt.split(/\n{2,}/);
+  const kept = blocks.filter((block) => {
+    const lines = block.split("\n");
+    const timingIndex = lines.findIndex((line) => line.includes("-->"));
+    if (timingIndex === -1) return true;
+    return !isAdCue(lines.slice(timingIndex + 1));
+  });
+  return kept.join("\n\n");
+}
+
+// --- Online search (OpenSubtitles) ------------------------------------------------------------
 
 const SUBTITLE_DIR = path.join(CACHE_DIR, "subtitles");
 const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
@@ -221,4 +305,4 @@ async function onlineSubtitle(key) {
   return vtt;
 }
 
-module.exports = { searchSubtitles, onlineSubtitle, openSubtitlesHash };
+module.exports = { searchSubtitles, onlineSubtitle, openSubtitlesHash, toVtt };

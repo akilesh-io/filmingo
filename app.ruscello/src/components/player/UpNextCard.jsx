@@ -1,11 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { PlayIcon, XIcon } from "@primer/octicons-react";
-import { mediaUrl } from "@/api/catalog";
-import Rating from "@/components/Rating";
-import { FocusContext, setFocus } from "@/tv/navigation";
-import { getRemoteAction } from "@/tv/remoteKeys";
-import TvButton from "@/tv/TvButton";
-import useTvFocusable from "@/tv/useTvFocusable";
+import { Rating, TvButton } from "@/components/ui";
+import { mediaUrl } from "@/lib/api";
+import { FocusContext, setFocus, getRemoteAction, useTvFocusable } from "@/lib/tv";
 
 const COUNTDOWN_SECONDS = 10;
 const PLAY_FOCUS_KEY = "UPNEXT_PLAY";

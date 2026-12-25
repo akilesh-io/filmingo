@@ -1,10 +1,11 @@
+// Everything the app gets from the API (/api/v1): catalogue, personal data, subtitles.
 // The app's content API (api.ruscello /api/v1). Every movie, image and file comes from
 // there: the frontend never contacts a content provider itself.
 //
 // Each request's promise is kept for the session, so components can read it with React's
 // `use()`, and navigating back to a page renders instantly from memory.
-import { API_URL } from "@/config";
-
+// URL of the api.ruscello server (Socket.IO and the movie API). Inlined at build time.
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
 const BASE = `${API_URL}/api/v1`;
 const cache = new Map();
 const failed = new Set();

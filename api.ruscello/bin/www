@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 
 const http = require("http");
-const app = require("../app");
-const torrents = require("../lib/torrentStream");
-const io = require("../ws/socketapi");
+const { Server } = require("socket.io");
+const { app, allowSocketRequest, corsOptions } = require("../app");
+const torrents = require("../lib/torrents");
 const db = require("../db");
-const { allowSocketRequest, corsOptions } = require("../lib/security");
 const { startBackgroundJobs } = require("../providers");
 
 const port = normalizePort(process.env.PORT || 5000);
@@ -13,6 +12,8 @@ app.set("port", port);
 
 const server = http.createServer(app);
 
+// Socket.IO, for real-time features such as a watch party. It handles no events yet.
+const io = new Server();
 io.attach(server, {
   cors: {
     ...corsOptions,

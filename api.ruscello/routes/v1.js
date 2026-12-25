@@ -48,9 +48,9 @@ const { describePlayers, playableIds, streamsFor } = require("../providers/playe
 const catalogs = providers.filter((p) => p.catalog);
 const { getImage, sendDownload } = require("../lib/media");
 const me = require("../lib/me");
-const { onlineSubtitle, searchSubtitles } = require("../lib/onlineSubtitles");
+const { onlineSubtitle, searchSubtitles } = require("../lib/subtitles");
 const { outsideRequest } = require("../lib/requestLog");
-const torrents = require("../lib/torrentStream");
+const torrents = require("../lib/torrents");
 
 const router = express.Router();
 

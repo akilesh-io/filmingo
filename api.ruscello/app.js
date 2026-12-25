@@ -5,7 +5,37 @@ const apiV1 = require("./routes/v1");
 const { pruneJsonCache } = require("./lib/cachedJson");
 const { pruneImageCache } = require("./lib/media");
 const { noteError, requestLog } = require("./lib/requestLog");
-const { corsOptions, securityHeaders } = require("./lib/security");
+const config = require("./config");
+
+// Browser-facing protections for every API response.
+const allowsAnyOrigin = config.allowedOrigins.includes("*");
+
+// For the `cors` package and Socket.IO.
+const corsOptions = {
+  origin: allowsAnyOrigin ? "*" : config.allowedOrigins,
+};
+
+// Browsers always send Origin; other clients (curl, apps) don't and are let through.
+function isAllowedOrigin(origin) {
+  return !origin || allowsAnyOrigin || config.allowedOrigins.includes(origin);
+}
+
+// Socket.IO: CORS doesn't cover WebSocket connections, so check the origin on the handshake.
+function allowSocketRequest(req, callback) {
+  callback(null, isAllowedOrigin(req.headers.origin));
+}
+
+// The API only serves JSON, images, video and subtitles: nothing in it should run as a
+// page, be framed, or be guessed as another content type.
+function securityHeaders(req, res, next) {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+  });
+  next();
+}
 
 const app = express();
 app.disable("x-powered-by");
@@ -51,4 +81,4 @@ app.use((err, req, res, next) => {
   res.set("Cache-Control", "no-store").status(status).json({ error: message });
 });
 
-module.exports = app;
+module.exports = { app, corsOptions, allowSocketRequest };

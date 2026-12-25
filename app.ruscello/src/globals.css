@@ -92,7 +92,7 @@
 
 /* Inputs are wide: a scale-up would shift the layout around them. */
 /* The ring is for remotes and keyboards: hidden while the user is on touch or a mouse
-   (tv/inputMode.js sets data-input), and back with the first arrow key. */
+   (lib/tv.js sets data-input), and back with the first arrow key. */
 html[data-input="pointer"] [data-focused="true"] {
   outline: none;
   transform: none;
